@@ -15,8 +15,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html lang="ko" className={`${notoSansKr.variable} h-full`}>
-      <body className="min-h-full font-sans antialiased">{children}</body>
+    <html lang="ko" className={`${notoSansKr.variable} h-dvh`}>
+      <body className="h-dvh min-h-0 font-sans antialiased">{children}</body>
     </html>
   );
 }

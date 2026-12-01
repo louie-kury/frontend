@@ -16,10 +16,11 @@ export function CollapsedPetCard({ pet, onExpand }: CollapsedPetCardProps) {
       </div>
       <button
         type="button"
+        onPointerDown={(event) => event.stopPropagation()}
         onClick={onExpand}
-        className="flex h-11 w-[72px] shrink-0 items-center justify-center rounded-xl bg-[rgba(255,255,255,0.22)] text-[11px] leading-4 font-medium text-white"
+        className="flex h-11 w-[72px] shrink-0 touch-manipulation items-center justify-center rounded-xl bg-[rgba(255,255,255,0.22)] text-[11px] leading-4 font-medium text-white"
       >
-        열어두기
+        OPEN
       </button>
     </div>
   );
