@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { registerCaregiver } from '@/actions/signupAction';
 import { AuthIcon } from '@/components/auth/auth-icon';
@@ -78,6 +78,8 @@ const BREEDS = [
 ];
 const SPECIES = ['강아지', '고양이', '기타'];
 const PET_GENDERS = ['여아', '남아', '모름'];
+
+const AUTO_NEXT_DELAY_MS = 1000;
 
 const STEPS = [
   'terms',
@@ -329,6 +331,54 @@ export function SignupWizard({ social }: { social: boolean }) {
     done: true,
   };
 
+  const advanceRef = useRef(goNext);
+  useEffect(() => {
+    advanceRef.current = () => {
+      if (step === 'petAge') {
+        void finish(false);
+        return;
+      }
+      goNext();
+    };
+  });
+
+  const draftKey = [
+    allRequired,
+    loginId,
+    password,
+    name,
+    nickname,
+    phone,
+    emailLocal,
+    domainChoice,
+    domainCustom,
+    zip,
+    address,
+    petName,
+    species,
+    breed,
+    petGender,
+    neutered,
+    weight,
+    birthday,
+    birthdayUnknown,
+    age,
+    ageUnknown,
+  ].join('\n');
+
+  const stepReady = ready[step];
+
+  useEffect(() => {
+    if (step === 'done' || step === 'detail' || step === 'privacy') {
+      return;
+    }
+    if (!stepReady || submitting || openTerm || postcodeOpen || formError) {
+      return;
+    }
+    const timer = window.setTimeout(() => advanceRef.current(), AUTO_NEXT_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [step, stepReady, submitting, openTerm, postcodeOpen, formError, draftKey]);
+
   const petStep =
     step === 'petName' ||
     step === 'petKind' ||
@@ -485,7 +535,7 @@ export function SignupWizard({ social }: { social: boolean }) {
                   placeholder="비밀번호"
                   aria-describedby="password-rules"
                   onChange={(event) => setPassword(event.target.value)}
-                  className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[#8d7266]"
+                  className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-[#8d7266]"
                 />
                 <button
                   type="button"
@@ -585,7 +635,7 @@ export function SignupWizard({ social }: { social: boolean }) {
                   placeholder="이메일"
                   aria-label="이메일 아이디"
                   onChange={(event) => setEmailLocal(event.target.value)}
-                  className="min-w-0 flex-1 bg-transparent px-3.5 text-sm outline-none placeholder:text-[#8d7266]"
+                  className="min-w-0 flex-1 bg-transparent px-3.5 text-base outline-none placeholder:text-[#8d7266]"
                 />
                 <span className="text-sm text-[#8d7266]">@</span>
                 {domainChoice === '직접 입력' ? (
@@ -595,7 +645,7 @@ export function SignupWizard({ social }: { social: boolean }) {
                       placeholder="example.com"
                       aria-label="이메일 도메인"
                       onChange={(event) => setDomainCustom(event.target.value)}
-                      className="min-w-0 flex-1 bg-transparent px-3 text-sm outline-none placeholder:text-[#8d7266]"
+                      className="min-w-0 flex-1 bg-transparent px-3 text-base outline-none placeholder:text-[#8d7266]"
                     />
                     <button
                       type="button"
