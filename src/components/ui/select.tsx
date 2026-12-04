@@ -23,7 +23,7 @@ function SelectTrigger({
   return (
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
-      className={`flex ${box} min-w-0 items-center justify-between gap-2 text-left text-sm text-[#4e3b3d] outline-none data-placeholder:text-[#8d7266] ${className}`}
+      className={`flex ${box} min-w-0 items-center justify-between gap-2 text-left text-base text-[#4e3b3d] outline-none data-placeholder:text-[#8d7266] ${className}`}
       {...props}
     >
       <span className="min-w-0 flex-1 truncate">{children}</span>

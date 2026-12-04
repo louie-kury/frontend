@@ -69,7 +69,7 @@ export default function LoginPage() {
                 value={password}
                 placeholder="비밀번호를 입력해 주세요"
                 onChange={(event) => setPassword(event.target.value)}
-                className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[#8d7266]"
+                className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-[#8d7266]"
               />
               <button
                 type="button"

@@ -69,7 +69,7 @@ export function FieldLabel({ children }: { children: ReactNode }) {
 }
 
 const fieldClass =
-  'min-h-14 w-full rounded-xl border border-[#e6d8d2] bg-white px-3.5 text-sm leading-[22px] text-[#4e3b3d] outline-none placeholder:text-[#8d7266]';
+  'min-h-14 w-full rounded-xl border border-[#e6d8d2] bg-white px-3.5 text-base leading-6 text-[#4e3b3d] outline-none placeholder:text-[#8d7266]';
 
 export function TextField({
   label,
