@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { IconImage } from '@/components/atoms/icon-image';
 import type { PetTheme } from '@/components/home/home-data';
+import { useAuth } from '@/components/providers/AuthProvider';
 
 const LOOP_MS = 12000;
 
@@ -145,6 +147,8 @@ function VetBubble({
 }
 
 export function RecentChat({ pet }: { pet: PetTheme }) {
+  const router = useRouter();
+  const { isLoggedIn } = useAuth();
   const [time, setTime] = useState(0);
   const [motionEnabled, setMotionEnabled] = useState(true);
 
@@ -299,6 +303,11 @@ export function RecentChat({ pet }: { pet: PetTheme }) {
       </div>
       <button
         type="button"
+        onClick={() => {
+          if (!isLoggedIn) {
+            router.push('/login');
+          }
+        }}
         className={`flex h-9 w-full items-center justify-center text-sm leading-[21px] font-bold ${pet.actionClassName}`}
       >
         수의사와 이야기하기
