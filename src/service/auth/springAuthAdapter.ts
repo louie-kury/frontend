@@ -8,8 +8,8 @@ async function login(input: { email: string; password: string }) {
     return result;
   }
   const data = result.data;
-  const id = data.authUuid ?? String(data.userId ?? '');
   const loginId = data.loginId ?? input.email;
+  const id = data.authUuid ?? (data.userId != null ? String(data.userId) : loginId);
   return {
     ok: true as const,
     user: {

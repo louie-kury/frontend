@@ -75,6 +75,14 @@ function toSpringBody<T>(value: unknown, status: number): SpringResult<T> | null
       data,
     };
   }
+  if (typeof body.code === 'number') {
+    return {
+      success: body.code >= 200 && body.code < 300,
+      code: body.code,
+      message,
+      data,
+    };
+  }
   if (typeof body.code === 'string') {
     return {
       success: body.code === 'SUCCESS',
