@@ -1,4 +1,4 @@
-import type { SignupFormState } from '@/actions/signupForm';
+import type { SignupFormState } from '@/domains/signup/domain/state';
 import { SignupAgreeAll } from '@/components/atoms/signup-agree-all';
 import { SignupCheckBox } from '@/components/atoms/signup-checkbox';
 import { SignupFieldMessage } from '@/components/atoms/signup-field-message';

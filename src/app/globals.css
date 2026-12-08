@@ -65,10 +65,29 @@ select {
   animation: signup-sheet-in 280ms ease both;
 }
 
+.drawer-sheet {
+  animation: drawer-sheet-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.consult-notice {
+  animation: consult-notice 1.6s ease forwards;
+}
+
+.consult-radar {
+  animation: consult-radar 1.8s ease-out infinite;
+}
+
+.consult-radar-late {
+  animation-delay: 0.7s;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pull-down-hint,
   .signup-field,
-  .signup-sheet {
+  .signup-sheet,
+  .drawer-sheet,
+  .consult-notice,
+  .consult-radar {
     animation: none;
   }
 }
@@ -81,6 +100,37 @@ select {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes drawer-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes consult-radar {
+  0% {
+    transform: scale(0.62);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+@keyframes consult-notice {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
   }
 }
 

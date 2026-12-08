@@ -1,8 +1,12 @@
 'use client';
 
 import { useActionState, useOptimistic, useTransition, type ReactNode } from 'react';
-import { initialSignupState, type SignupFormState, type SignupIntent } from '@/actions/signupForm';
-import { submitSignup } from '@/actions/signupAction';
+import {
+  initialSignupState,
+  type SignupFormState,
+  type SignupIntent,
+} from '@/domains/signup/domain/state';
+import { submitSignup } from '@/domains/signup/interface/actions';
 import { SignupPendingProvider } from '@/components/atoms/signup-pending';
 
 function readIntent(formData: FormData): SignupIntent {

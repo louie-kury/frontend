@@ -9,8 +9,6 @@ export const SIGNUP_STEPS = [
   'phone',
   'email',
   'zip',
-  'street',
-  'detail',
   'privacy',
   'petName',
   'petKind',

@@ -3,7 +3,7 @@ import CredentialsProvider from 'next-auth/providers/credentials';
 import GoogleProvider from 'next-auth/providers/google';
 import KakaoProvider from 'next-auth/providers/kakao';
 
-import { loginWithCredentials, linkAuthSocialAccount } from '@/actions/authActions';
+import { loginWithCredentials, linkAuthSocialAccount } from '@/domains/auth/interface/actions';
 import { EXPIRES_IN_SECONDS, signAccessToken } from '@/lib/accessJwt';
 
 function text(value: unknown) {

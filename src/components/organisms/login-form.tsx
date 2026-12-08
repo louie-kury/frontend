@@ -1,12 +1,15 @@
 'use client';
 
-import { useState } from 'react';
+import { startTransition, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Eye, EyeOff } from 'lucide-react';
 import { signIn } from 'next-auth/react';
-import { AuthIcon } from '@/components/auth/auth-icon';
 import { FieldLabel, PrimaryButton, TextField } from '@/components/auth/auth-ui';
-import { loginWithCredentials } from '@/actions/authActions';
+import { loginWithCredentials } from '@/domains/auth/interface/actions';
+import { consumeReturnPath } from '@/lib/returnToAction';
 
 export function LoginForm() {
+  const router = useRouter();
   const [userId, setUserId] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -30,7 +33,11 @@ export function LoginForm() {
       setMessage('로그인 세션을 만들지 못했습니다. 잠시 후 다시 시도해 주세요.');
       return;
     }
-    window.location.href = result?.url || '/';
+    const next = await consumeReturnPath();
+    startTransition(() => {
+      router.replace(next);
+      router.refresh();
+    });
   }
 
   return (
@@ -69,7 +76,11 @@ export function LoginForm() {
             className="flex size-11 items-center justify-center"
             onClick={() => setShowPassword((value) => !value)}
           >
-            <AuthIcon name="eye-off" width={24} height={24} alt="" />
+            {showPassword ? (
+              <EyeOff className="size-6 text-[#4e3b3d]" aria-hidden />
+            ) : (
+              <Eye className="size-6 text-[#4e3b3d]" aria-hidden />
+            )}
           </button>
         </span>
       </label>

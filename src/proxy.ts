@@ -2,12 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getToken } from 'next-auth/jwt';
 import { authPrefixList, authUrlList, withoutAuthUrlList } from '@/config/initial';
 import { verifyAccessToken } from '@/lib/accessJwt';
-import {
-  RETURN_TO_COOKIE,
-  decodeReturnTo,
-  encodeReturnTo,
-  returnToCookieOptions,
-} from '@/lib/returnTo';
+import { RETURN_TO_COOKIE, encodeReturnTo, returnToCookieOptions } from '@/lib/returnTo';
 
 async function isLoggedIn(request: NextRequest) {
   try {
@@ -42,22 +37,12 @@ function loginRedirect(request: NextRequest) {
   return response;
 }
 
-function continueRedirect(request: NextRequest) {
-  const path = decodeReturnTo(request.cookies.get(RETURN_TO_COOKIE)?.value);
-  const response = NextResponse.redirect(new URL(path, request.url));
-  response.cookies.set(RETURN_TO_COOKIE, '', { ...returnToCookieOptions(), maxAge: 0 });
-  return response;
-}
-
 export async function proxy(request: NextRequest) {
   const loggedIn = await isLoggedIn(request);
   const { pathname } = request.nextUrl;
 
   if (withoutAuthUrlList.includes(pathname)) {
-    if (!loggedIn) {
-      return NextResponse.next();
-    }
-    return continueRedirect(request);
+    return NextResponse.next();
   }
 
   if (requiresAuth(pathname) && !loggedIn) {

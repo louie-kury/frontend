@@ -2,15 +2,18 @@
 
 import { useState } from 'react';
 import { SignupFieldMessage } from '@/components/atoms/signup-field-message';
+import { signupInputClass } from '@/components/atoms/signup-text-input';
 import { PostcodeModal } from '@/components/molecules/postcode-modal';
 
 export function SignupAddressFields({
   zip,
   address,
+  detail,
   error,
 }: {
   zip: string;
   address: string;
+  detail: string;
   error: string;
 }) {
   const [zipCode, setZipCode] = useState(zip);
@@ -35,7 +38,20 @@ export function SignupAddressFields({
           주소찾기
         </button>
       </div>
-      <input type="hidden" name="address" value={street} />
+      <input
+        name="address"
+        value={street}
+        readOnly
+        placeholder="주소"
+        onClick={() => setOpen(true)}
+        className={signupInputClass}
+      />
+      <input
+        name="detail"
+        defaultValue={detail}
+        placeholder="상세주소"
+        className={signupInputClass}
+      />
       {error ? <SignupFieldMessage>{error}</SignupFieldMessage> : null}
       {open ? (
         <PostcodeModal

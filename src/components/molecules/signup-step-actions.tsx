@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { SignupFormState } from '@/actions/signupForm';
+import type { SignupFormState } from '@/domains/signup/domain/state';
 import { signupPrimaryClass } from '@/components/atoms/signup-text-input';
 import { SignupSubmitButton } from '@/components/atoms/signup-submit-button';
 

@@ -22,6 +22,9 @@ type PetCarouselProps = {
   onCollapse: () => void;
   onExpand: () => void;
   onVerticalScroll: (delta: number) => void;
+  mode?: 'home' | 'consult';
+  expandLabel?: string;
+  collapseLabel?: string;
 };
 
 type DragState = {
@@ -40,6 +43,8 @@ const DESKTOP_PANEL_HEIGHT = 524;
 const AUTO_DWELL_MS = 4500;
 const AUTO_PAUSE_MS = 6000;
 
+const CONSULT_PANEL_HEIGHT = 248;
+
 export function PetCarousel({
   activeId,
   collapsed,
@@ -47,6 +52,9 @@ export function PetCarousel({
   onCollapse,
   onExpand,
   onVerticalScroll,
+  mode = 'home',
+  expandLabel = 'OPEN',
+  collapseLabel = 'CLOSE',
 }: PetCarouselProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -74,10 +82,14 @@ export function PetCarousel({
 
   if (collapsed !== trackedCollapsed) {
     setTrackedCollapsed(collapsed);
-    const reduce =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setShowContent(reduce);
+    if (mode === 'consult') {
+      setShowContent(true);
+    } else {
+      const reduce =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      setShowContent(reduce);
+    }
   }
 
   useEffect(() => {
@@ -95,6 +107,10 @@ export function PetCarousel({
     }
     const column = section.parentElement;
     const measure = () => {
+      if (mode === 'consult') {
+        setPanelHeight(collapsed ? COLLAPSED_PANEL_HEIGHT : CONSULT_PANEL_HEIGHT);
+        return;
+      }
       if (collapsed) {
         setPanelHeight(COLLAPSED_PANEL_HEIGHT);
         return;
@@ -113,7 +129,7 @@ export function PetCarousel({
       observer.observe(column);
     }
     return () => observer.disconnect();
-  }, [collapsed, showContent]);
+  }, [collapsed, mode, showContent]);
 
   useEffect(() => {
     indexRef.current = index;
@@ -155,6 +171,9 @@ export function PetCarousel({
   }, [slideEase]);
 
   useEffect(() => {
+    if (mode === 'consult') {
+      return;
+    }
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
     const stop = () => window.clearTimeout(timerRef.current);
     const arm = (delay: number) => {
@@ -196,7 +215,7 @@ export function PetCarousel({
       stop();
       media.removeEventListener('change', sync);
     };
-  }, [onActiveChange]);
+  }, [mode, onActiveChange]);
 
   useEffect(() => {
     const node = frame.current;
@@ -371,10 +390,10 @@ export function PetCarousel({
   return (
     <section
       ref={sectionRef}
-      className={`relative z-10 w-full overflow-hidden rounded-b-[28px] shadow-[0_12px_28px_-10px_rgba(42,36,34,0.38)] ${visible.background} ${collapsed ? 'shrink-0' : 'min-h-0 flex-1'}`}
+      className={`relative z-10 w-full overflow-hidden rounded-b-[28px] shadow-[0_12px_28px_-10px_rgba(42,36,34,0.38)] ${visible.background} ${mode === 'consult' || collapsed ? 'shrink-0' : 'min-h-0 flex-1'}`}
     >
       <div className="overflow-hidden rounded-b-[28px] pt-4">
-        <BrandHeader />
+        {mode === 'home' ? <BrandHeader /> : null}
         <div
           ref={frame}
           className={`profile-swipe relative touch-pan-y transition-[height] duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${collapsed ? 'overflow-hidden' : 'scrollbar-none overflow-y-auto overscroll-y-contain'}`}
@@ -423,6 +442,7 @@ export function PetCarousel({
                     key={slide === pets.length ? `${pet.id}-loop` : pet.id}
                     pet={pet}
                     onExpand={onExpand}
+                    expandLabel={expandLabel}
                   />
                 ))}
               </PetTrack>
@@ -435,6 +455,8 @@ export function PetCarousel({
                     activeId={activeId}
                     onCollapse={onCollapse}
                     onSelect={choosePet}
+                    collapseLabel={collapseLabel}
+                    showRecent={mode === 'home'}
                   />
                 ))}
               </PetTrack>
@@ -442,7 +464,9 @@ export function PetCarousel({
           ) : (
             <ProfileSkeleton collapsed={collapsed} />
           )}
-          {collapsed && showContent ? <PullDownHint onExpand={onExpand} /> : null}
+          {collapsed && showContent && mode === 'home' ? (
+            <PullDownHint onExpand={onExpand} />
+          ) : null}
         </div>
       </div>
     </section>
@@ -519,11 +543,15 @@ function ExpandedPetSlide({
   activeId,
   onCollapse,
   onSelect,
+  collapseLabel,
+  showRecent,
 }: {
   pet: PetTheme;
   activeId: PetId;
   onCollapse: () => void;
   onSelect: (id: PetId) => void;
+  collapseLabel: string;
+  showRecent: boolean;
 }) {
   return (
     <article
@@ -534,7 +562,7 @@ function ExpandedPetSlide({
           className={`sticky top-0 z-10 -mx-6 flex items-center gap-3 px-6 py-1 ${pet.background}`}
         >
           <p className="min-w-0 flex-1 text-[13px] leading-5 font-medium text-white">{pet.meta}</p>
-          <SoftButton onClick={onCollapse}>CLOSE</SoftButton>
+          <SoftButton onClick={onCollapse}>{collapseLabel}</SoftButton>
         </div>
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1 text-white">
@@ -548,7 +576,7 @@ function ExpandedPetSlide({
           <Avatar src={pet.photo} alt={pet.photoAlt} size={80} />
         </div>
       </div>
-      <RecentChat pet={pet} />
+      {showRecent ? <RecentChat pet={pet} /> : null}
       <div className="flex h-6 items-center justify-center gap-1">
         {pets.map((item) => (
           <button

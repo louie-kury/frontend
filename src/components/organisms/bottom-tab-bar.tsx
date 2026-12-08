@@ -1,12 +1,22 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { TabButton } from '@/components/molecules/tab-button';
 import { tabs } from '@/components/home/home-data';
 
 const IDLE_MS = 4000;
 
+const tabHref: Record<(typeof tabs)[number]['id'], string | undefined> = {
+  home: '/',
+  consult: '/consult',
+  record: undefined,
+  my: undefined,
+};
+
 export function BottomTabBar() {
+  const pathname = usePathname();
+  const selectedId = pathname.startsWith('/consult') ? 'consult' : 'home';
   const [minimized, setMinimized] = useState(false);
   const minimizedRef = useRef(false);
   const timer = useRef(0);
@@ -60,7 +70,13 @@ export function BottomTabBar() {
         ) : (
           <div className="flex h-full items-center px-2">
             {tabs.map((tab) => (
-              <TabButton key={tab.id} label={tab.label} icon={tab.icon} selected={tab.selected} />
+              <TabButton
+                key={tab.id}
+                label={tab.label}
+                icon={tab.icon}
+                href={tabHref[tab.id]}
+                selected={tab.id === selectedId}
+              />
             ))}
           </div>
         )}

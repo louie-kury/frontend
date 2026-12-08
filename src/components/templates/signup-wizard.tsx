@@ -1,8 +1,8 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import type { SignupFormState } from '@/actions/signupForm';
-import { signupFlow } from '@/actions/signupForm';
+import type { SignupFormState } from '@/domains/signup/domain/state';
+import { signupFlow } from '@/domains/signup/domain/state';
 import { AuthHeader, StepProgress } from '@/components/auth/auth-ui';
 import { SignupHiddenFields } from '@/components/molecules/signup-hidden-fields';
 import { SignupStepActions } from '@/components/molecules/signup-step-actions';
@@ -18,9 +18,7 @@ const STEP_LABEL: Record<SignupStep, string> = {
   nickname: '닉네임',
   phone: '연락처',
   email: '이메일',
-  zip: '우편번호',
-  street: '주소',
-  detail: '상세주소',
+  zip: '주소',
   privacy: '공개 설정',
   petName: '이름',
   petKind: '종류',
