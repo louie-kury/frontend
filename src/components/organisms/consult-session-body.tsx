@@ -20,15 +20,15 @@ export function ConsultSessionBody({ state }: { state: ConsultDraft }) {
   const elapsed = useSessionClock();
   const [micOn, setMicOn] = useState(true);
   const [videoOn, setVideoOn] = useState(true);
-  const [fullscreen, setFullscreen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [expandedMethod, setExpandedMethod] = useState(state.method);
   const pet = consultPet(state.petId);
   const tabbed = state.method === 'video' && (state.panel === 'memo' || state.panel === 'chat');
-
-  useEffect(() => {
-    if (state.method !== 'video') {
-      setFullscreen(false);
-    }
-  }, [state.method]);
+  if (expanded && expandedMethod !== state.method) {
+    setExpanded(false);
+    setExpandedMethod(state.method);
+  }
+  const fullscreen = state.method === 'video' && expanded;
 
   if (state.method === 'chat') {
     return <ChatDesk state={state} elapsed={elapsed} />;
@@ -57,7 +57,10 @@ export function ConsultSessionBody({ state }: { state: ConsultDraft }) {
             fullscreen={fullscreen}
             onMic={() => setMicOn((value) => !value)}
             onVideo={() => setVideoOn((value) => !value)}
-            onFullscreen={() => setFullscreen((value) => !value)}
+            onFullscreen={() => {
+              setExpandedMethod(state.method);
+              setExpanded((value) => !value);
+            }}
           />
         )}
         {state.method === 'video' && !tabbed ? (

@@ -21,6 +21,7 @@ type ChatMessage = {
 export function ConsultChatThread({ state }: { state: ConsultDraft }) {
   const scroller = useRef<HTMLDivElement>(null);
   const urls = useRef<string[]>([]);
+  const typingTimer = useRef<number | undefined>(undefined);
   const [draft, setDraft] = useState('');
   const [attachment, setAttachment] = useState<{
     url: string;
@@ -67,15 +68,16 @@ export function ConsultChatThread({ state }: { state: ConsultDraft }) {
     };
   }, []);
 
-  useEffect(() => {
-    if (!draft.trim()) {
+  function updateDraft(value: string) {
+    setDraft(value);
+    window.clearTimeout(typingTimer.current);
+    if (!value.trim()) {
       setSelfTyping(false);
       return;
     }
     setSelfTyping(true);
-    const timer = window.setTimeout(() => setSelfTyping(false), 1200);
-    return () => window.clearTimeout(timer);
-  }, [draft]);
+    typingTimer.current = window.setTimeout(() => setSelfTyping(false), 1200);
+  }
 
   function chooseFile(file: File | undefined) {
     if (!file) {
@@ -125,12 +127,12 @@ export function ConsultChatThread({ state }: { state: ConsultDraft }) {
       },
     ]);
     markOutgoing(key, setUnreadKey, setVetTyping);
-    setDraft('');
+    updateDraft('');
     setAttachment(null);
     setSelfTyping(false);
   }
 
-  const typing = vetTyping ? 'vet' : selfTyping ? 'me' : '';
+  const typing = vetTyping ? 'vet' : selfTyping && draft.trim() ? 'me' : '';
 
   return (
     <>
@@ -197,7 +199,7 @@ export function ConsultChatThread({ state }: { state: ConsultDraft }) {
             value={draft}
             placeholder="메시지 입력"
             aria-label="메시지 입력"
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) => updateDraft(event.target.value)}
             className="h-11 min-w-0 flex-1 rounded-full bg-white px-4 text-sm text-[#352c32] outline-none placeholder:text-[#796a70]"
           />
           <button
@@ -366,9 +368,9 @@ function ChatBubbleView({
 
 function ChatImage({ src }: { src: string }) {
   if (src.startsWith('blob:')) {
-    // The picture stays in this browser session and is not a remote asset.
-    // eslint-disable-next-line @next/next/no-img-element
     return (
+      // The picture stays in this browser session and is not a remote asset.
+      // eslint-disable-next-line @next/next/no-img-element
       <img src={src} alt="보낸 사진" className="h-[124px] w-[168px] rounded-[18px] object-cover" />
     );
   }

@@ -61,7 +61,6 @@ export function ConsultVideoStage({
   }, []);
   const cameras = useRef<MediaDeviceInfo[]>([]);
   const drag = useRef<{ dx: number; dy: number; width: number; height: number } | null>(null);
-  const [host, setHost] = useState<HTMLElement | null>(null);
   const [pip, setPip] = useState<{ x: number; y: number } | null>(null);
   const [showingPet, setShowingPet] = useState(false);
   const [ready, setReady] = useState(false);
@@ -69,13 +68,8 @@ export function ConsultVideoStage({
   const [cameraError, setCameraError] = useState('');
 
   useEffect(() => {
-    setHost(document.getElementById('app-screen'));
-  }, []);
-
-  useEffect(() => {
     if (!videoOn) {
       stopLocalCamera(stream, localVideo);
-      setReady(false);
       return;
     }
     const attempt = new AbortController();
@@ -226,6 +220,8 @@ export function ConsultVideoStage({
     setPip(clampPip(next, stage.clientWidth, stage.clientHeight));
   }
 
+  const cameraReady = videoOn && ready;
+  const host = fullscreen ? document.getElementById('app-screen') : null;
   const selfLabel = showingPet ? petName : '나';
   const stage = (
     <div
@@ -262,9 +258,9 @@ export function ConsultVideoStage({
           muted
           playsInline
           aria-label={showingPet ? `${petName} 카메라` : '내 카메라'}
-          className={`pointer-events-none h-full w-full object-cover ${ready && !showingPet ? '-scale-x-100' : ''} ${ready ? '' : 'hidden'}`}
+          className={`pointer-events-none h-full w-full object-cover ${cameraReady && !showingPet ? '-scale-x-100' : ''} ${cameraReady ? '' : 'hidden'}`}
         />
-        {ready ? null : (
+        {cameraReady ? null : (
           <p className="flex h-full items-center px-2 text-center text-[11px] leading-4 text-white">
             {videoOn ? cameraError || '카메라 준비 중' : '카메라 꺼짐'}
           </p>

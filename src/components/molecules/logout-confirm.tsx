@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { primarySplitClass, secondarySplitClass } from '@/components/ui/action-button';
 import { Heading, Text } from '@/components/ui/type';
@@ -16,12 +16,6 @@ export function LogoutConfirm({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
-  const [screen, setScreen] = useState<HTMLElement | null>(null);
-
-  useEffect(() => {
-    setScreen(document.getElementById('app-screen'));
-  }, []);
-
   useEffect(() => {
     if (!open || pending) {
       return;
@@ -35,6 +29,7 @@ export function LogoutConfirm({
     return () => window.removeEventListener('keydown', onKey);
   }, [onCancel, open, pending]);
 
+  const screen = open ? document.getElementById('app-screen') : null;
   if (!open || !screen) {
     return null;
   }
