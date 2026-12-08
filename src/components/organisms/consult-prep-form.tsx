@@ -37,7 +37,7 @@ import {
   methodOptions,
   symptomOptions,
 } from '@/domains/consult/domain/catalog';
-import { readDevicePosition, type DevicePosition } from '@/lib/devicePosition';
+import { readDevicePosition, type DevicePositionReason } from '@/lib/devicePosition';
 
 const emergencyActionClass =
   'flex h-14 w-full items-center justify-center rounded-2xl bg-[#b14040] text-[15px] leading-[22px] font-bold text-white';
@@ -67,7 +67,7 @@ export function ConsultPrepForm({ draft, notice }: { draft: ConsultDraft; notice
   const [mapOpen, setMapOpen] = useState(false);
   const [shareState, setShareState] = useState<'' | 'sending' | 'sent' | 'blocked'>('');
   const [locationState, setLocationState] = useState<
-    '' | 'searching' | DevicePosition['reason'] | 'found'
+    '' | 'searching' | DevicePositionReason | 'found'
   >('');
   const ready = Boolean(department && criteria && symptoms);
   const pet = pets.find((item) => item.id === petId) ?? pets[0];
@@ -392,7 +392,7 @@ export function ConsultPrepForm({ draft, notice }: { draft: ConsultDraft; notice
 }
 
 function locationMessage(
-  state: '' | 'searching' | 'found' | DevicePosition['reason'],
+  state: '' | 'searching' | 'found' | DevicePositionReason,
   distance: string,
 ) {
   if (state === 'searching') {

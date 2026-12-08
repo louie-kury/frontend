@@ -2,6 +2,8 @@ export type DevicePosition =
   | { ok: true; lat: number; lng: number }
   | { ok: false; reason: 'unsupported' | 'denied' | 'unavailable' | 'timeout' };
 
+export type DevicePositionReason = Extract<DevicePosition, { ok: false }>['reason'];
+
 export function readDevicePosition(): Promise<DevicePosition> {
   if (typeof navigator === 'undefined' || !navigator.geolocation) {
     return Promise.resolve({ ok: false, reason: 'unsupported' });

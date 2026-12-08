@@ -4,11 +4,11 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ConsultIcon } from '@/components/atoms/consult-icon';
 import { Text } from '@/components/ui/type';
-import { readDevicePosition, type DevicePosition } from '@/lib/devicePosition';
+import { readDevicePosition, type DevicePositionReason } from '@/lib/devicePosition';
 
 export function ConsultCurrentLocationButton() {
   const router = useRouter();
-  const [status, setStatus] = useState<'' | 'searching' | DevicePosition['reason']>('');
+  const [status, setStatus] = useState<'' | 'searching' | DevicePositionReason>('');
 
   async function findHere() {
     setStatus('searching');
@@ -46,7 +46,7 @@ export function ConsultCurrentLocationButton() {
   );
 }
 
-function locationError(status: DevicePosition['reason']) {
+function locationError(status: DevicePositionReason) {
   if (status === 'denied') {
     return '브라우저에서 위치 권한을 허용해 주세요.';
   }
