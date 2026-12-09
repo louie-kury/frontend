@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { SignupFormState } from '@/actions/signupForm';
+import type { SignupFormState } from '@/domains/signup/domain/state';
 import { AuthIcon } from '@/components/auth/auth-icon';
 import { SignupCodeTimer, remainingEmailSeconds } from '@/components/atoms/signup-code-timer';
 import { SignupFieldMessage } from '@/components/atoms/signup-field-message';

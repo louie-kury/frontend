@@ -1,4 +1,4 @@
-import type { SignupFormState } from '@/actions/signupForm';
+import type { SignupFormState } from '@/domains/signup/domain/state';
 import type { SignupStep } from '@/schema/signupSchema';
 
 const TEXT_FIELDS: (keyof SignupFormState)[] = [
@@ -30,9 +30,7 @@ function visibleNames(step: SignupStep) {
   if (step === 'nickname') return ['nickname'];
   if (step === 'phone') return ['phoneNumber'];
   if (step === 'email') return ['emailLocal', 'emailDomain', 'emailDomainCustom'];
-  if (step === 'zip') return ['zip', 'address'];
-  if (step === 'street') return ['address'];
-  if (step === 'detail') return ['detail'];
+  if (step === 'zip') return ['zip', 'address', 'detail'];
   if (step === 'petName') return ['petName'];
   if (step === 'petKind') return ['species', 'breed'];
   if (step === 'petGender') return ['petGender'];

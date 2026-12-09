@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, type ReactNode } from 'react';
-import type { SignupIntent } from '@/actions/signupForm';
+import type { SignupIntent } from '@/domains/signup/domain/state';
 
 type SignupPendingValue = {
   isPending: boolean;

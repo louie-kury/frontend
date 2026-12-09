@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { loginWithCredentials } from '@/actions/authActions';
+import { loginWithCredentials } from '@/domains/auth/interface/actions';
 import { signAccessToken } from '@/lib/accessJwt';
 
 const corsHeaders = {

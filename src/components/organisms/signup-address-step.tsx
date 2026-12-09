@@ -1,37 +1,19 @@
-import type { SignupFormState } from '@/actions/signupForm';
+import type { SignupFormState } from '@/domains/signup/domain/state';
 import { SignupCheckBox } from '@/components/atoms/signup-checkbox';
 import { SignupAddressFields } from '@/components/molecules/signup-address-fields';
-import { SignupFieldBlock } from '@/components/molecules/signup-field-block';
 
 export function SignupAddressStep({ state }: { state: SignupFormState }) {
   if (state.step === 'zip') {
     return (
       <div className="flex flex-col gap-3">
-        <h1 className="text-[26px] leading-9 font-bold">우편번호</h1>
-        <SignupAddressFields zip={state.zip} address={state.address} error={state.fieldError} />
+        <h1 className="text-[26px] leading-9 font-bold">주소</h1>
+        <SignupAddressFields
+          zip={state.zip}
+          address={state.address}
+          detail={state.detail}
+          error={state.fieldError}
+        />
       </div>
-    );
-  }
-  if (state.step === 'street') {
-    return (
-      <SignupFieldBlock
-        title="주소"
-        name="address"
-        value={state.address}
-        placeholder="주소"
-        error={state.fieldError}
-      />
-    );
-  }
-  if (state.step === 'detail') {
-    return (
-      <SignupFieldBlock
-        title="상세주소"
-        name="detail"
-        value={state.detail}
-        placeholder="상세주소"
-        error={state.fieldError}
-      />
     );
   }
   return (

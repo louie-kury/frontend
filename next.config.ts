@@ -1,6 +1,9 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  images: {
+    remotePatterns: [{ protocol: 'https', hostname: 'tile.openstreetmap.org' }],
+  },
   allowedDevOrigins: ['192.168.10.168', 'localhost', '127.0.0.1'],
   experimental: {
     agentFeedback: true,

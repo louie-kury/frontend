@@ -4,9 +4,10 @@ import type { PetTheme } from '@/components/home/home-data';
 type CollapsedPetCardProps = {
   pet: PetTheme;
   onExpand: () => void;
+  expandLabel?: string;
 };
 
-export function CollapsedPetCard({ pet, onExpand }: CollapsedPetCardProps) {
+export function CollapsedPetCard({ pet, onExpand, expandLabel = 'OPEN' }: CollapsedPetCardProps) {
   return (
     <div className="flex h-16 w-full shrink-0 items-center gap-3 px-6">
       <Avatar src={pet.photo} alt={`${pet.name} 프로필`} size={44} />
@@ -20,7 +21,7 @@ export function CollapsedPetCard({ pet, onExpand }: CollapsedPetCardProps) {
         onClick={onExpand}
         className="flex h-11 w-[72px] shrink-0 touch-manipulation items-center justify-center rounded-xl bg-[rgba(255,255,255,0.22)] text-[11px] leading-4 font-medium text-white"
       >
-        OPEN
+        {expandLabel}
       </button>
     </div>
   );

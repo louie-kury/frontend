@@ -1,0 +1,60 @@
+import type { ConsultDraft } from '@/domains/consult/domain/model';
+import type { ConsultPlace } from '@/domains/consult/domain/catalog';
+
+export type ConsultRequest = {
+  petId: string;
+  urgency: string;
+  department: string;
+  criteria: string;
+  symptoms: string;
+  method: string;
+  addressLine: string;
+};
+
+export type ConsultMatchResult = {
+  status: 'matched' | 'failed';
+  requestUuid: string;
+  message: string;
+};
+
+export type ConsultMatchPort = {
+  requestMatch(input: ConsultRequest): Promise<ConsultMatchResult>;
+};
+
+export type ConsultPlacePort = {
+  search(query: string): ConsultPlace[];
+};
+
+export type ConsultDraftPort = {
+  read(): Promise<ConsultDraft>;
+  write(draft: ConsultDraft): Promise<void>;
+};
+
+export type ConsultReview = {
+  rating: number;
+  review: string;
+};
+
+export type ConsultReservation = {
+  vetName: string;
+  clinic: string;
+  address: string;
+};
+
+export type EmergencyLocationShare = {
+  centerId: string;
+  lat: number;
+  lng: number;
+};
+
+export type EmergencyShareResult =
+  { ok: true } | { ok: false; reason: 'not-joined' | 'unknown-center' };
+
+export type EmergencyPort = {
+  shareLocation(input: EmergencyLocationShare): Promise<EmergencyShareResult>;
+};
+
+export type ConsultRecordPort = {
+  saveReview(input: ConsultReview): { accepted: true };
+  saveReservation(input: ConsultReservation): { requested: true };
+};

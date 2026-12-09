@@ -7,4 +7,11 @@ export const matchApiUrl = {
     emailVerify: '/auth-service/api/auth/signup/email/verify',
     getUserData: '/auth-service/api/auth/me',
   },
+  matching: {
+    requests: '/matching-service/api/matching/requests',
+    waves: (requestUuid: string) =>
+      `/matching-service/api/matching/requests/${encodeURIComponent(requestUuid)}/waves`,
+    requestStatus: (requestUuid: string) =>
+      `/matching-service/api/matching/requests/${encodeURIComponent(requestUuid)}/status`,
+  },
 };

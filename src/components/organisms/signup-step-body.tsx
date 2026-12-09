@@ -1,4 +1,4 @@
-import type { SignupFormState } from '@/actions/signupForm';
+import type { SignupFormState } from '@/domains/signup/domain/state';
 import { SignupFieldMessage } from '@/components/atoms/signup-field-message';
 import { SignupAccountStep } from '@/components/organisms/signup-account-step';
 import { SignupAddressStep } from '@/components/organisms/signup-address-step';
@@ -8,7 +8,7 @@ import { SignupPetStep } from '@/components/organisms/signup-pet-step';
 import { SignupTermsStep } from '@/components/organisms/signup-terms-step';
 
 const ACCOUNT_STEPS = ['loginId', 'password', 'name', 'nickname', 'phone'];
-const ADDRESS_STEPS = ['zip', 'street', 'detail', 'privacy'];
+const ADDRESS_STEPS = ['zip', 'privacy'];
 const PET_STEPS = ['petName', 'petKind', 'petGender', 'petBody', 'petAge'];
 
 export function SignupStepBody({ state }: { state: SignupFormState }) {

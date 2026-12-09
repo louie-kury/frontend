@@ -1,4 +1,4 @@
-import type { SignupFormState } from '@/actions/signupForm';
+import type { SignupFormState } from '@/domains/signup/domain/state';
 import { SignupFieldMessage } from '@/components/atoms/signup-field-message';
 
 export function SignupDoneStep({ state }: { state: SignupFormState }) {

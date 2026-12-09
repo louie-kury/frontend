@@ -1,7 +1,7 @@
 'use client';
 
 import { useFormStatus } from 'react-dom';
-import type { SignupIntent } from '@/actions/signupForm';
+import type { SignupIntent } from '@/domains/signup/domain/state';
 import { useSignupPending } from '@/components/atoms/signup-pending';
 
 export function SignupSubmitButton({
