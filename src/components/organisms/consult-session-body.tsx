@@ -29,9 +29,13 @@ function sessionVet(live: ConsultLive) {
 
 function useConsultEnded(roomId: string, initial: boolean) {
   const [ended, setEnded] = useState(initial);
-  useEffect(() => {
+  const [trackedRoom, setTrackedRoom] = useState(roomId);
+  const [trackedInitial, setTrackedInitial] = useState(initial);
+  if (trackedRoom !== roomId || trackedInitial !== initial) {
+    setTrackedRoom(roomId);
+    setTrackedInitial(initial);
     setEnded(initial);
-  }, [initial, roomId]);
+  }
   useEffect(() => {
     if (!roomId || initial) {
       return;

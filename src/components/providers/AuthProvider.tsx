@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useState, useSyncExternalStore } from 'react';
 
 export type AuthViewer = {
   name: string;
@@ -9,6 +9,15 @@ export type AuthViewer = {
 };
 
 const PHOTO_KEY = 'louie-profile-photo';
+
+function readStoredPhoto() {
+  return window.sessionStorage.getItem(PHOTO_KEY) ?? '';
+}
+
+function subscribeStoredPhoto(onChange: () => void) {
+  window.addEventListener('storage', onChange);
+  return () => window.removeEventListener('storage', onChange);
+}
 
 type AuthContextValue = {
   accessToken: string | null;
@@ -36,16 +45,10 @@ export function AuthProvider({
   children: React.ReactNode;
 }) {
   const [hiddenToken, setHiddenToken] = useState<string | null>(null);
-  const [photoOverride, setPhotoOverride] = useState('');
+  const [photoOverride, setPhotoOverride] = useState<string | null>(null);
+  const storedPhoto = useSyncExternalStore(subscribeStoredPhoto, readStoredPhoto, () => '');
   const signedOut = hiddenToken !== null && hiddenToken === accessToken;
   const activeToken = signedOut ? null : accessToken;
-
-  useEffect(() => {
-    const stored = window.sessionStorage.getItem(PHOTO_KEY) ?? '';
-    if (stored) {
-      setPhotoOverride(stored);
-    }
-  }, []);
 
   function setProfileImage(url: string) {
     setPhotoOverride(url);
@@ -53,7 +56,9 @@ export function AuthProvider({
   }
 
   const viewer =
-    signedOut || !user ? null : { ...user, profileImageUrl: photoOverride || user.profileImageUrl };
+    signedOut || !user
+      ? null
+      : { ...user, profileImageUrl: photoOverride ?? (storedPhoto || user.profileImageUrl) };
   const value = {
     accessToken: activeToken,
     isLoggedIn: Boolean(activeToken),

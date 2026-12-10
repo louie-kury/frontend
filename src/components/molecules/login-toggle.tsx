@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-export function LoginToggle({ name, defaultOn = false }: { name: string; defaultOn?: boolean }) {
+export function LoginToggle({ defaultOn = false }: { name?: string; defaultOn?: boolean }) {
   const [on, setOn] = useState(defaultOn);
   return (
     <button

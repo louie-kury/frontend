@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { useMemo, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -732,10 +732,8 @@ function FeedCarousel({ images, onOpen }: { images: string[]; onOpen: (src: stri
 }
 
 function FeedFrame({ src }: { src: string }) {
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    setFailed(false);
-  }, [src]);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const failed = failedSrc === src;
   const photo = src && !failed ? src : communityFeedPlaceholder;
   return (
     <span className="relative block aspect-[4/5] w-full overflow-hidden rounded-[8px] bg-[#f7e7db] shadow-[0_1px_2px_rgba(78,59,61,0.06)]">
@@ -745,7 +743,7 @@ function FeedFrame({ src }: { src: string }) {
         alt=""
         className="absolute inset-0 h-full w-full object-cover"
         onError={() => {
-          if (photo !== communityFeedPlaceholder) setFailed(true);
+          if (photo !== communityFeedPlaceholder) setFailedSrc(src);
         }}
       />
     </span>

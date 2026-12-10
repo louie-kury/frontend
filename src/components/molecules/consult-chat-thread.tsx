@@ -30,12 +30,9 @@ export function ConsultChatThread({ live }: { live: ConsultLive }) {
   const [notice, setNotice] = useState(live.error);
   const [sending, setSending] = useState(false);
   const [selfTyping, setSelfTyping] = useState(false);
-
-  useEffect(() => {
-    if (live.ended) {
-      setClosed(true);
-    }
-  }, [live.ended]);
+  if (live.ended && !closed) {
+    setClosed(true);
+  }
 
   useEffect(() => {
     const node = scroller.current;
