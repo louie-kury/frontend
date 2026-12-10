@@ -10,15 +10,16 @@ import {
 } from 'react';
 import { Avatar } from '@/components/atoms/avatar';
 import { SoftButton } from '@/components/atoms/soft-button';
-import { pets, type PetId, type PetTheme } from '@/components/home/home-data';
+import { pets, type PetTheme } from '@/components/home/home-data';
 import { CollapsedPetCard } from '@/components/molecules/collapsed-pet-card';
 import { RecentChat } from '@/components/molecules/recent-chat';
 import { BrandHeader } from '@/components/organisms/brand-header';
 
 type PetCarouselProps = {
-  activeId: PetId;
+  items?: PetTheme[];
+  activeId: string;
   collapsed: boolean;
-  onActiveChange: (id: PetId) => void;
+  onActiveChange: (id: string) => void;
   onCollapse: () => void;
   onExpand: () => void;
   onVerticalScroll: (delta: number) => void;
@@ -46,6 +47,7 @@ const AUTO_PAUSE_MS = 6000;
 const CONSULT_PANEL_HEIGHT = 248;
 
 export function PetCarousel({
+  items,
   activeId,
   collapsed,
   onActiveChange,
@@ -71,13 +73,14 @@ export function PetCarousel({
   const [panelHeight, setPanelHeight] = useState(DESKTOP_PANEL_HEIGHT);
   const [trackedCollapsed, setTrackedCollapsed] = useState(collapsed);
   const [slideEase, setSlideEase] = useState(true);
+  const roster = items && items.length > 0 ? items : pets;
   const index = Math.max(
     0,
-    pets.findIndex((pet) => pet.id === activeId),
+    roster.findIndex((pet) => pet.id === activeId),
   );
   const [displayIndex, setDisplayIndex] = useState(index);
-  const active = pets[index];
-  const slides = [...pets, pets[0]];
+  const active = roster[index];
+  const slides = [...roster, roster[0]];
   const visible = slides[displayIndex] ?? active;
 
   if (collapsed !== trackedCollapsed) {
@@ -136,7 +139,7 @@ export function PetCarousel({
   }, [index]);
 
   useEffect(() => {
-    if (displayIndex !== pets.length) {
+    if (displayIndex !== roster.length) {
       return;
     }
     let timer = 0;
@@ -145,7 +148,7 @@ export function PetCarousel({
         timer = window.setTimeout(snap, 80);
         return;
       }
-      if (displayRef.current !== pets.length) {
+      if (displayRef.current !== roster.length) {
         return;
       }
       displayRef.current = 0;
@@ -188,15 +191,15 @@ export function PetCarousel({
         }
         const current = indexRef.current;
         setSlideEase(true);
-        if (current >= pets.length - 1) {
-          displayRef.current = pets.length;
-          setDisplayIndex(pets.length);
-          onActiveChange(pets[0].id);
+        if (current >= roster.length - 1) {
+          displayRef.current = roster.length;
+          setDisplayIndex(roster.length);
+          onActiveChange(roster[0].id);
         } else {
           const next = current + 1;
           displayRef.current = next;
           setDisplayIndex(next);
-          onActiveChange(pets[next].id);
+          onActiveChange(roster[next].id);
         }
         arm(AUTO_DWELL_MS + 320);
       }, delay);
@@ -215,7 +218,7 @@ export function PetCarousel({
       stop();
       media.removeEventListener('change', sync);
     };
-  }, [mode, onActiveChange]);
+  }, [mode, onActiveChange, roster]);
 
   useEffect(() => {
     const node = frame.current;
@@ -233,7 +236,7 @@ export function PetCarousel({
     displayRef.current = next;
     setSlideEase(true);
     setDisplayIndex(next);
-    onActiveChange(pets[next >= pets.length ? 0 : next].id);
+    onActiveChange(roster[next >= roster.length ? 0 : next].id);
   }
 
   function finishDrag(event?: React.PointerEvent<HTMLDivElement>) {
@@ -257,7 +260,7 @@ export function PetCarousel({
     if (distance >= 48 || flicked) {
       const current = displayRef.current;
       if (start.dx < 0) {
-        if (current >= pets.length) {
+        if (current >= roster.length) {
           displayRef.current = 1;
           setSlideEase(false);
           setDisplayIndex(0);
@@ -268,10 +271,10 @@ export function PetCarousel({
             moveTo(1);
           });
         } else {
-          moveTo(current >= pets.length - 1 ? pets.length : current + 1);
+          moveTo(current >= roster.length - 1 ? roster.length : current + 1);
         }
       } else if (current > 0) {
-        moveTo(current >= pets.length ? pets.length - 1 : current - 1);
+        moveTo(current >= roster.length ? roster.length - 1 : current - 1);
       }
     }
     armRef.current(AUTO_PAUSE_MS);
@@ -279,8 +282,8 @@ export function PetCarousel({
     setDragging(false);
   }
 
-  function choosePet(id: PetId) {
-    const next = pets.findIndex((pet) => pet.id === id);
+  function choosePet(id: string) {
+    const next = roster.findIndex((pet) => pet.id === id);
     if (next < 0) {
       return;
     }
@@ -439,7 +442,7 @@ export function PetCarousel({
               <PetTrack style={trackStyle} className="pb-4">
                 {slides.map((pet, slide) => (
                   <CollapsedPetCard
-                    key={slide === pets.length ? `${pet.id}-loop` : pet.id}
+                    key={slide === roster.length ? `${pet.id}-loop` : pet.id}
                     pet={pet}
                     onExpand={onExpand}
                     expandLabel={expandLabel}
@@ -450,8 +453,9 @@ export function PetCarousel({
               <PetTrack style={trackStyle} className="min-h-full">
                 {slides.map((pet, slide) => (
                   <ExpandedPetSlide
-                    key={slide === pets.length ? `${pet.id}-loop` : pet.id}
+                    key={slide === roster.length ? `${pet.id}-loop` : pet.id}
                     pet={pet}
+                    roster={roster}
                     activeId={activeId}
                     onCollapse={onCollapse}
                     onSelect={choosePet}
@@ -540,6 +544,7 @@ function PetTrack({
 
 function ExpandedPetSlide({
   pet,
+  roster,
   activeId,
   onCollapse,
   onSelect,
@@ -547,9 +552,10 @@ function ExpandedPetSlide({
   showRecent,
 }: {
   pet: PetTheme;
-  activeId: PetId;
+  roster: PetTheme[];
+  activeId: string;
   onCollapse: () => void;
-  onSelect: (id: PetId) => void;
+  onSelect: (id: string) => void;
   collapseLabel: string;
   showRecent: boolean;
 }) {
@@ -578,7 +584,7 @@ function ExpandedPetSlide({
       </div>
       {showRecent ? <RecentChat pet={pet} /> : null}
       <div className="flex h-6 items-center justify-center gap-1">
-        {pets.map((item) => (
+        {roster.map((item) => (
           <button
             key={item.id}
             type="button"

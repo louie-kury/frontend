@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { ReplacedSessionOnce } from '@/components/auth/replaced-session';
 import { MyGate } from '@/components/molecules/my-gate';
 import { MyPetList } from '@/components/organisms/my-pet-list';
 import { loadMyPetsPage } from '@/domains/my/interface/actions';
@@ -20,6 +21,7 @@ async function PetsLoader({ searchParams }: { searchParams: Promise<{ notice?: s
   const pets = await loadMyPetsPage();
   return (
     <MyGate>
+      <ReplacedSessionOnce replaced={pets.replaced} />
       <MyPetList notice={query.notice} pets={pets.pets} error={pets.message} />
     </MyGate>
   );

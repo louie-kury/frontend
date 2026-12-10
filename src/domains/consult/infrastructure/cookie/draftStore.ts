@@ -1,6 +1,5 @@
 import type { ConsultDraftPort } from '@/domains/consult/application/port';
 import { cookies } from 'next/headers';
-import type { PetId } from '@/components/home/home-data';
 import {
   initialConsultDraft,
   type ConsultDraft,
@@ -10,11 +9,11 @@ import type { ConsultMethod } from '@/domains/consult/domain/catalog';
 
 const COOKIE = 'consult-draft';
 
-function readPet(value: unknown): PetId {
-  if (value === 'dubu' || value === 'nabi' || value === 'choco') {
-    return value;
-  }
-  return 'choco';
+function readPet(value: unknown) {
+  if (typeof value !== 'string') return '';
+  const id = value.trim();
+  if (!id || id.length > 64) return '';
+  return id;
 }
 
 function readMethod(value: unknown): ConsultMethod | '' {
@@ -30,7 +29,10 @@ function readOverlay(value: unknown): ConsultOverlay {
     value === 'extend' ||
     value === 'review' ||
     value === 'reserve' ||
-    value === 'reserved'
+    value === 'reserved' ||
+    value === 'report' ||
+    value === 'blocked' ||
+    value === 'reported'
   ) {
     return value;
   }
@@ -43,9 +45,12 @@ function readDraft(value: unknown): ConsultDraft {
   }
   const record = value as Partial<ConsultDraft>;
   const rating = Number(record.rating);
+  const userLat = Number(record.userLat);
+  const userLng = Number(record.userLng);
   return {
     ...initialConsultDraft,
     petId: readPet(record.petId),
+    petName: typeof record.petName === 'string' ? record.petName.slice(0, 50) : '',
     urgency: record.urgency === 'emergency' ? 'emergency' : 'normal',
     department: typeof record.department === 'string' ? record.department : '',
     criteria: typeof record.criteria === 'string' ? record.criteria : '',
@@ -74,6 +79,8 @@ function readDraft(value: unknown): ConsultDraft {
     extraMessages: typeof record.extraMessages === 'string' ? record.extraMessages : '[]',
     rating: Number.isFinite(rating) ? Math.min(5, Math.max(0, rating)) : 0,
     review: typeof record.review === 'string' ? record.review.slice(0, 200) : '',
+    userLat: Number.isFinite(userLat) ? userLat : null,
+    userLng: Number.isFinite(userLng) ? userLng : null,
     overlay: readOverlay(record.overlay),
     fieldError: typeof record.fieldError === 'string' ? record.fieldError : '',
     seq: typeof record.seq === 'number' ? record.seq : 0,

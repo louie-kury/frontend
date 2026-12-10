@@ -67,7 +67,7 @@ export function ConsultSessionBody({ state, live }: { state: ConsultDraft; live:
   const [videoOn, setVideoOn] = useState(true);
   const [expanded, setExpanded] = useState(false);
   const [expandedMethod, setExpandedMethod] = useState(state.method);
-  const pet = consultPet(state.petId);
+  const pet = consultPet(state.petId, state.petName);
   const tabbed = state.method === 'video' && (state.panel === 'memo' || state.panel === 'chat');
   if (expanded && expandedMethod !== state.method) {
     setExpanded(false);

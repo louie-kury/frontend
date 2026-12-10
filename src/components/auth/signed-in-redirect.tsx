@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
+import { SESSION_REPLACED_NOTICE } from '@/lib/gatewayAccess';
 import { consumeReturnPath } from '@/lib/returnToAction';
 
 export function SignedInRedirect() {
@@ -12,6 +13,10 @@ export function SignedInRedirect() {
   const started = useRef(false);
 
   useEffect(() => {
+    const notice = new URLSearchParams(window.location.search).get('notice');
+    if (notice === SESSION_REPLACED_NOTICE) {
+      return;
+    }
     if (!initialLoggedIn.current || started.current) {
       return;
     }

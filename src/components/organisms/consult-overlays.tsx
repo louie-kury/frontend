@@ -17,7 +17,7 @@ import { Heading, Text } from '@/components/ui/type';
 import { consultPet, matchedVet, methodOptions } from '@/domains/consult/domain/catalog';
 
 export function ConsultDoneBody({ state }: { state: ConsultDraft }) {
-  const pet = consultPet(state.petId);
+  const pet = consultPet(state.petId, state.petName);
   const method = methodOptions.find((item) => item.id === state.method)?.label ?? '';
   const summary = [pet.name, method, state.department, state.symptoms].filter(Boolean).join(' · ');
   const reviewed = state.rating > 0 && state.review.trim().length > 0;
@@ -86,7 +86,16 @@ export function ConsultDoneBody({ state }: { state: ConsultDraft }) {
           )}
           {reviewed ? null : <div className="mx-4 border-t border-[#f3ebe7]" />}
           <DoneLink intent="open-sheet:reserve" icon="icon-pin.svg" label="내원 예약" />
+          <div className="mx-4 border-t border-[#f3ebe7]" />
+          <DoneLink intent="block-vet" icon="icon-pin.svg" label="다시 만나지 않기" />
+          <div className="mx-4 border-t border-[#f3ebe7]" />
+          <DoneLink intent="open-sheet:report" icon="icon-star.svg" label="수의사 신고" />
         </Section>
+        {state.fieldError && state.overlay !== 'review' && state.overlay !== 'report' ? (
+          <Text size="caption" tone="danger">
+            {state.fieldError}
+          </Text>
+        ) : null}
       </ScreenScroll>
       <ScreenFooter className="pt-2">
         <button type="submit" name="intent" value="restart" className={secondaryActionClass}>
@@ -123,6 +132,16 @@ export function ConsultOverlay({ state }: { state: ConsultDraft }) {
         {state.overlay === 'review' ? <ReviewModal state={state} /> : null}
         {state.overlay === 'reserve' ? <ReserveModal /> : null}
         {state.overlay === 'reserved' ? <ReservedModal /> : null}
+        {state.overlay === 'report' ? <ReportModal fieldError={state.fieldError} /> : null}
+        {state.overlay === 'blocked' ? (
+          <NotedModal
+            title="다시 만나지 않기를 저장했어요"
+            body="다음 상담부터 이 수의사와는 매칭되지 않습니다."
+          />
+        ) : null}
+        {state.overlay === 'reported' ? (
+          <NotedModal title="신고를 접수했어요" body="이 상담의 신고 내용이 저장되었습니다." />
+        ) : null}
       </div>
     </div>
   );
@@ -301,6 +320,49 @@ function ReservedModal() {
       <Heading className="text-center">예약 요청을 보냈어요</Heading>
       <Text size="caption" tone="muted">
         {matchedVet.clinic}
+      </Text>
+      <ConsultSubmitButton intent="close" className={`${primaryActionClass} mt-2`}>
+        확인
+      </ConsultSubmitButton>
+    </Section>
+  );
+}
+
+function ReportModal({ fieldError }: { fieldError: string }) {
+  return (
+    <Section as="div" tone="soft" className="flex flex-col gap-4 p-[22px]">
+      <Heading>수의사를 신고할까요?</Heading>
+      <textarea
+        name="reason"
+        maxLength={200}
+        required
+        placeholder="신고 사유를 입력해 주세요."
+        aria-label="신고 사유"
+        className="min-h-[140px] w-full resize-none rounded-2xl border border-[#e4d8d4] bg-white p-3.5 text-sm leading-[22px] text-[#352c32] outline-none placeholder:text-[#796a70]"
+      />
+      {fieldError ? (
+        <Text size="caption" tone="danger">
+          {fieldError}
+        </Text>
+      ) : null}
+      <div className="flex gap-2">
+        <button type="submit" name="intent" value="close" className={secondarySplitClass}>
+          닫기
+        </button>
+        <ConsultSubmitButton intent="submit-report" className={primarySplitClass}>
+          신고
+        </ConsultSubmitButton>
+      </div>
+    </Section>
+  );
+}
+
+function NotedModal({ title, body }: { title: string; body: string }) {
+  return (
+    <Section as="div" tone="panel" className="flex flex-col items-center gap-2 p-6 text-center">
+      <Heading className="text-center">{title}</Heading>
+      <Text size="caption" tone="muted">
+        {body}
       </Text>
       <ConsultSubmitButton intent="close" className={`${primaryActionClass} mt-2`}>
         확인

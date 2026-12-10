@@ -8,8 +8,28 @@ export type MyPet = {
   age: string;
   weight: string;
   photo: string;
+  mediaId?: string;
   birth?: string;
+  speciesId?: string;
+  breedId?: string;
 };
+
+export type PetSpeciesOption = {
+  id: string;
+  name: string;
+  label: string;
+};
+
+export type PetBreedOption = {
+  id: string;
+  speciesId: string;
+  name: string;
+};
+
+export function speciesLabel(name: string) {
+  if (name === '개' || name === '강아지') return '강아지';
+  return name;
+}
 
 export type MyProfile = {
   name: string;
@@ -73,7 +93,6 @@ export const myPets: MyPet[] = [
   },
 ];
 
-export const petSpecies = ['강아지', '고양이'] as const;
 export const petGenders = ['남', '여'] as const;
 export const petNeuters = ['완료', '진행', '안 함'] as const;
 

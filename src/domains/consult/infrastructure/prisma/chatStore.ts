@@ -1,7 +1,9 @@
 import type { ConsultChatView } from '@/domains/consult/domain/chat';
 import { consultPet } from '@/domains/consult/domain/catalog';
 import type { ConsultDraft } from '@/domains/consult/domain/model';
+import { chooseMatchVet } from '@/domains/consult/domain/matchRanking';
 import { listAvailableVets } from '@/domains/consult/infrastructure/mysql/clinicDirectory';
+import { promoteQueuedMatches } from '@/domains/consult/infrastructure/prisma/matchStore';
 import { consultPrisma } from '@/domains/consult/infrastructure/prisma/client';
 
 const clock = new Intl.DateTimeFormat('ko-KR', {
@@ -33,9 +35,40 @@ function viewMessage(message: StoredMessage): ConsultChatView {
 }
 
 async function assignedVet(draft: ConsultDraft) {
+  if (draft.requestUuid) {
+    const match = await consultPrisma.consultRoom.findUnique({
+      where: { requestUuid: draft.requestUuid },
+    });
+    if (
+      match?.status === 'waiting' ||
+      match?.status === 'queued' ||
+      match?.status === 'cancelled'
+    ) {
+      return null;
+    }
+    if (match?.vetUuid) {
+      return {
+        vetUuid: match.vetUuid,
+        vetName: match.vetName ?? undefined,
+        vetSpecialty: match.vetSpecialty ?? undefined,
+        hospitalUuid: match.hospitalUuid ?? undefined,
+        hospitalName: match.hospitalName ?? undefined,
+        hospitalAddress: match.hospitalAddress ?? undefined,
+      };
+    }
+  }
   try {
     const vets = await listAvailableVets();
-    const match = vets.find((vet) => vet.specialty === draft.department) ?? vets[0];
+    const match = chooseMatchVet({
+      vets: vets.map((vet) => ({ ...vet, rating: 0 })),
+      department: draft.department.trim(),
+      declinedVetUuids: [],
+      blockedVetUuids: [],
+      busyVetUuids: [],
+      userLat: draft.userLat,
+      userLng: draft.userLng,
+      criteria: draft.criteria,
+    });
     if (!match) {
       return {};
     }
@@ -53,11 +86,18 @@ async function assignedVet(draft: ConsultDraft) {
 }
 
 export async function ensureConsultRoom(draft: ConsultDraft, accountId: string) {
-  const petName = consultPet(draft.petId).name;
-  const profile = { petName, symptoms: draft.symptoms, ...(await assignedVet(draft)) };
+  const petName = draft.petName || consultPet(draft.petId).name;
   const existing = await consultPrisma.consultRoom.findUnique({
     where: { requestUuid: draft.requestUuid },
   });
+  if (existing?.status === 'cancelled') {
+    throw new Error('취소된 상담에는 들어갈 수 없습니다.');
+  }
+  const assigned = await assignedVet(draft);
+  if (!assigned) {
+    throw new Error('수의사 매칭을 기다리고 있습니다.');
+  }
+  const profile = { petName, symptoms: draft.symptoms, ...assigned };
   if (existing) {
     if (existing.status !== 'open') {
       return existing;
@@ -88,8 +128,10 @@ export async function ensureConsultRoom(draft: ConsultDraft, accountId: string) 
     const raced = await consultPrisma.consultRoom.findUnique({
       where: { requestUuid: draft.requestUuid },
     });
-    if (!raced) {
-      throw new Error('상담 방을 만들지 못했습니다.');
+    if (!raced || raced.status === 'cancelled') {
+      throw new Error(
+        raced ? '취소된 상담에는 들어갈 수 없습니다.' : '상담 방을 만들지 못했습니다.',
+      );
     }
     return raced;
   }
@@ -134,7 +176,7 @@ export async function isConsultClosed(requestUuid: string) {
     where: { requestUuid },
     select: { status: true },
   });
-  return room?.status === 'ended';
+  return room?.status === 'ended' || room?.status === 'cancelled';
 }
 
 export async function readConsultFeed(roomId: string) {
@@ -143,8 +185,9 @@ export async function readConsultFeed(roomId: string) {
     select: { status: true },
   });
   return {
-    messages: await listRoomMessages(roomId),
-    ended: room?.status === 'ended',
+    messages: room?.status === 'cancelled' ? [] : await listRoomMessages(roomId),
+    ended: room?.status === 'ended' || room?.status === 'cancelled',
+    cancelled: room?.status === 'cancelled',
   };
 }
 
@@ -156,4 +199,5 @@ export async function closeConsultRoom(requestUuid: string) {
     where: { requestUuid, status: 'open' },
     data: { status: 'ended', endedAt: new Date() },
   });
+  await promoteQueuedMatches().catch(() => undefined);
 }

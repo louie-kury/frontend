@@ -9,8 +9,16 @@ export function saveNickname(port: MemberPort, session: ApiSession, nickname: st
   return port.updateNickname(session, nickname);
 }
 
+export function loadPetCatalog(port: PetPort) {
+  return port.listCatalog();
+}
+
 export function loadPets(port: PetPort, session: ApiSession) {
   return port.listPets(session);
+}
+
+export function registerPet(port: PetPort, session: ApiSession, draft: PetDraft) {
+  return port.createPet(session, draft);
 }
 
 export function loadPet(port: PetPort, session: ApiSession, petId: string) {

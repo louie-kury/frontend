@@ -1,16 +1,33 @@
+import { Suspense } from 'react';
 import { pollConsultMatch } from '@/domains/consult/interface/actions';
+import { readConsultMatchView } from '@/domains/consult/application/consultFlow';
 import { ConsultMatchingBody } from '@/components/organisms/consult-matching-body';
 import { ScreenForm } from '@/components/ui/screen';
 import { consultPet } from '@/domains/consult/domain/catalog';
 import { readConsultDraft } from '@/domains/consult/application/consultService';
 
-export default async function ConsultMatchingPage() {
+export default function ConsultMatchingPage() {
+  return (
+    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+      <ConsultMatchingLoader />
+    </Suspense>
+  );
+}
+
+async function ConsultMatchingLoader() {
+  const match = await readConsultMatchView();
   const draft = await readConsultDraft();
-  const pet = consultPet(draft.petId);
+  const pet = consultPet(draft.petId, draft.petName);
 
   return (
     <ScreenForm action={pollConsultMatch} className="relative">
-      <ConsultMatchingBody name={pet.name} meta={pet.meta} />
+      <ConsultMatchingBody
+        status={match.status}
+        requestUuid={match.requestUuid}
+        name={pet.name}
+        meta={pet.meta}
+        message={match.message}
+      />
     </ScreenForm>
   );
 }

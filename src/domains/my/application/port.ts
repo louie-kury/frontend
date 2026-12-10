@@ -1,4 +1,4 @@
-import type { MyPet } from '@/domains/my/domain/catalog';
+import type { MyPet, PetBreedOption, PetSpeciesOption } from '@/domains/my/domain/catalog';
 import type { ApiSession } from '@/lib/apiSession';
 
 export type ProfileSnapshot = {
@@ -10,10 +10,18 @@ export type ProfileSnapshot = {
 
 export type PetDraft = {
   name: string;
+  speciesId: string;
+  breedId: string;
   sex: 'MALE' | 'FEMALE';
   neutered: boolean;
   weight: number | null;
   birth: string | null;
+  profileMediaId: string | null;
+};
+
+export type PetCatalog = {
+  species: PetSpeciesOption[];
+  breeds: PetBreedOption[];
 };
 
 export type MemberPort = {
@@ -27,9 +35,17 @@ export type MemberPort = {
 };
 
 export type PetPort = {
+  listCatalog(): Promise<{ ok: true; catalog: PetCatalog } | { ok: false; message: string }>;
   listPets(
     session: ApiSession,
-  ): Promise<{ ok: true; pets: MyPet[] } | { ok: false; message: string }>;
+  ): Promise<
+    | { ok: true; pets: MyPet[] }
+    | { ok: false; message: string; access: 'replaced' | 'unavailable' | 'error' }
+  >;
+  createPet(
+    session: ApiSession,
+    draft: PetDraft,
+  ): Promise<{ ok: true; petId: string } | { ok: false; message: string }>;
   readPet(
     session: ApiSession,
     petId: string,

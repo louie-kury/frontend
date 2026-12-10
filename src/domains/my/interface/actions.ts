@@ -4,12 +4,15 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import {
   loadPet,
+  loadPetCatalog,
   loadPets,
   loadProfile,
+  registerPet,
   removePets,
   saveNickname,
   savePetChanges,
 } from '@/domains/my/application/profilePets';
+import type { PetDraft } from '@/domains/my/application/port';
 import { memberGateway, petGateway } from '@/domains/my/composition';
 import { readApiSession } from '@/lib/apiSession';
 
@@ -37,14 +40,36 @@ export async function loadMyProfilePage() {
   };
 }
 
+export async function loadPetOptions() {
+  const result = await loadPetCatalog(petGateway);
+  if (!result.ok) {
+    return { ok: false as const, species: [], breeds: [], message: result.message };
+  }
+  return { ok: true as const, ...result.catalog, message: '' };
+}
+
 export async function loadMyPetsPage() {
   const session = await readApiSession();
   if (!session) {
-    return { ok: false as const, pets: [], message: '아이디로 로그인하면 반려동물을 불러옵니다.' };
+    return {
+      ok: false as const,
+      pets: [],
+      signedOut: true,
+      replaced: false,
+      message: '아이디로 로그인하면 반려동물을 불러옵니다.',
+    };
   }
   const result = await loadPets(petGateway, session);
-  if (!result.ok) return { ok: false as const, pets: [], message: result.message };
-  return { ok: true as const, pets: result.pets, message: '' };
+  if (!result.ok) {
+    return {
+      ok: false as const,
+      pets: [],
+      signedOut: false,
+      replaced: result.access === 'replaced',
+      message: result.message,
+    };
+  }
+  return { ok: true as const, pets: result.pets, signedOut: false, replaced: false, message: '' };
 }
 
 export async function loadMyPetPage(petId: string) {
@@ -66,6 +91,26 @@ export async function deleteMyPets(petIds: string[]) {
   return { ok: true as const, message: '' };
 }
 
+function petDraft(formData: FormData, name: string): PetDraft | null {
+  const speciesId = text(formData, 'speciesId');
+  const breedId = text(formData, 'breedId');
+  const gender = text(formData, 'gender');
+  const neutered = text(formData, 'neutered');
+  if (!speciesId || !breedId || !neutered || (gender !== '남' && gender !== '여')) return null;
+  const weight = Number(text(formData, 'weight'));
+  const birth = text(formData, 'birth');
+  return {
+    name,
+    speciesId,
+    breedId,
+    sex: gender === '남' ? 'MALE' : 'FEMALE',
+    neutered: neutered === '완료' || neutered === '진행',
+    weight: Number.isFinite(weight) && weight > 0 ? Math.round(weight * 1000) / 1000 : null,
+    birth: /^\d{4}-\d{2}-\d{2}$/.test(birth) ? birth : null,
+    profileMediaId: text(formData, 'profileMediaId') || null,
+  };
+}
+
 export async function savePet(formData: FormData) {
   const id = text(formData, 'id');
   const name = text(formData, 'name');
@@ -73,33 +118,24 @@ export async function savePet(formData: FormData) {
   if (name.length < 2 || name.length > 8 || !/^[\p{Script=Hangul}a-zA-Z0-9]+$/u.test(name)) {
     redirect(`${back}?error=name`);
   }
-  if (!text(formData, 'species') || !text(formData, 'gender') || !text(formData, 'breed')) {
+  const draft = petDraft(formData, name);
+  if (!draft || draft.weight == null) {
     redirect(`${back}?error=required`);
-  }
-  if (!id) {
-    redirect('/my/pets/new?error=species');
   }
   const session = await readApiSession();
   if (!session) {
     redirect(`/login?callbackUrl=${encodeURIComponent(back)}`);
   }
-  const gender = text(formData, 'gender');
-  const neutered = text(formData, 'neutered');
-  const weight = Number(text(formData, 'weight'));
-  const birth = text(formData, 'birth');
-  const saved = await savePetChanges(petGateway, session, id, {
-    name,
-    sex: gender === '남' ? 'MALE' : 'FEMALE',
-    neutered: neutered === '완료' || neutered === '진행',
-    weight: Number.isFinite(weight) && weight > 0 ? weight : null,
-    birth: /^\d{4}-\d{2}-\d{2}$/.test(birth) ? birth : null,
-  });
+  const saved = id
+    ? await savePetChanges(petGateway, session, id, draft)
+    : await registerPet(petGateway, session, draft);
   if (!saved.ok) {
     redirect(`${back}?error=failed`);
   }
   revalidatePath('/my/pets');
-  revalidatePath(`/my/pets/${id}`);
+  if (id) revalidatePath(`/my/pets/${id}`);
   revalidatePath('/my');
+  revalidatePath('/');
   redirect('/my/pets?notice=saved');
 }
 

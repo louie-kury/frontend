@@ -5,9 +5,14 @@ import {
   sendConsultChatLine,
 } from '@/domains/consult/application/consultChat';
 import {
+  cancelConsultMatch,
   prepareConsultReview,
   prepareVisitReservation,
+  recordConsultBlock,
+  recordConsultRating,
+  recordConsultReport,
   readConsultDraft,
+  readConsultMatch,
   requestConsultMatch,
   shareConsultEmergency,
   writeConsultDraft,
@@ -32,6 +37,10 @@ import {
   type ConsultPrepState,
   type ConsultUrgency,
 } from '@/domains/consult/domain/model';
+import type { ConsultMatchResult, ConsultRequest } from '@/domains/consult/application/port';
+import { loadPets } from '@/domains/my/application/profilePets';
+import { petGateway } from '@/domains/my/composition';
+import { readApiSession } from '@/lib/apiSession';
 import {
   consultAddressLineSchema,
   consultCriteriaSchema,
@@ -47,11 +56,18 @@ import {
   consultUrgencySchema,
 } from '@/schema/consultSchema';
 
-function readPet(value: string): ConsultDraft['petId'] {
-  if (value === 'dubu' || value === 'nabi') {
-    return value;
-  }
-  return 'choco';
+function readPet(value: string) {
+  const id = value.trim();
+  if (!id || id.length > 64) return '';
+  return id;
+}
+
+async function ownedPet(petId: string) {
+  const session = await readApiSession();
+  if (!session || !petId) return null;
+  const result = await loadPets(petGateway, session);
+  if (!result.ok) return null;
+  return result.pets.find((pet) => pet.id === petId) ?? null;
 }
 
 function readUrgency(value: string): ConsultUrgency {
@@ -78,7 +94,10 @@ function readOverlay(value: string): ConsultOverlay {
     value === 'extend' ||
     value === 'review' ||
     value === 'reserve' ||
-    value === 'reserved'
+    value === 'reserved' ||
+    value === 'report' ||
+    value === 'blocked' ||
+    value === 'reported'
   ) {
     return value;
   }
@@ -116,6 +135,17 @@ function draftFromPrep(formData: FormData, current: ConsultDraft): ConsultDraft 
   };
 }
 
+async function alignDraftPet(state: ConsultPrepState, current: ConsultDraft) {
+  if (!state.petId || (state.petId === current.petId && state.petName === current.petName)) {
+    return current;
+  }
+  const pet = await ownedPet(state.petId);
+  if (!pet || (pet.id === current.petId && pet.name === current.petName)) {
+    return current;
+  }
+  return { ...current, petId: pet.id, petName: pet.name };
+}
+
 async function savePrep(current: ConsultDraft, patch: Partial<ConsultDraft>) {
   const next = { ...current, ...patch, fieldError: '', seq: current.seq + 1 };
   await writeConsultDraft(next);
@@ -134,7 +164,7 @@ export async function submitConsultPrep(
   state: ConsultPrepState,
   formData: FormData,
 ): Promise<ConsultPrepState> {
-  const current = await readConsultDraft();
+  const current = await alignDraftPet(state, await readConsultDraft());
   const { intent, payload } = splitIntent(formData);
 
   if (intent === 'set-pet') {
@@ -142,7 +172,11 @@ export async function submitConsultPrep(
     if (!parsed.success) {
       return { ...state, fieldError: fieldErrorOf(parsed.error) };
     }
-    return prepView(state, await savePrep(current, { petId: parsed.data }));
+    const pet = await ownedPet(parsed.data);
+    if (!pet) {
+      return { ...state, fieldError: '등록한 반려동물을 선택해 주세요.' };
+    }
+    return prepView(state, await savePrep(current, { petId: pet.id, petName: pet.name }));
   }
 
   if (intent === 'set-urgency') {
@@ -186,7 +220,11 @@ export async function submitConsultPrep(
       return { ...state, locationStatus: 'unavailable', distanceLabel: '', fieldError: '' };
     }
     const center = nearestEmergencyCenterByPoint(parsed.data.lat, parsed.data.lng);
-    const next = await savePrep(current, { urgency: 'emergency' });
+    const next = await savePrep(current, {
+      urgency: 'emergency',
+      userLat: parsed.data.lat,
+      userLng: parsed.data.lng,
+    });
     const shared =
       intent === 'share-location'
         ? await shareConsultEmergency({
@@ -240,13 +278,26 @@ export async function submitConsultPrep(
     if (!parsed.success) {
       return { ...prepView(state, draft), fieldError: fieldErrorOf(parsed.error) };
     }
-    await writeConsultDraft({
+    const pet = await ownedPet(parsed.data.petId);
+    if (!pet) {
+      return { ...prepView(state, draft), fieldError: '등록한 반려동물을 선택해 주세요.' };
+    }
+    const next = {
       ...draft,
-      urgency: 'normal',
+      petId: pet.id,
+      petName: pet.name,
+      urgency: 'normal' as const,
       method: parsed.data.method,
       fieldError: '',
+      overlay: '' as const,
+    };
+    const result = await persistConsultMatch(next, {
+      ...parsed.data,
+      petId: pet.id,
+      petName: pet.name,
+      requestUuid: draft.requestUuid,
     });
-    redirect('/consult/matching');
+    redirectAfterConsultMatch(result);
   }
 
   return state;
@@ -340,46 +391,122 @@ export async function saveConsultLocation(formData: FormData) {
   if (!parsed.success) {
     redirect('/consult/address');
   }
+  const lat = Number(readConsultText(formData, 'lat'));
+  const lng = Number(readConsultText(formData, 'lng'));
   await writeConsultDraft({
     ...current,
     addressId: 'location',
     addressLabel: '현재 위치',
     addressLine: parsed.data,
     addressQuery: '',
+    userLat: Number.isFinite(lat) ? lat : current.userLat,
+    userLng: Number.isFinite(lng) ? lng : current.userLng,
   });
   redirect('/consult?notice=address');
 }
 
-export async function pollConsultMatch() {
-  const current = await readConsultDraft();
-  const parsed = consultStartSchema.safeParse({
+function matchFields(current: ConsultDraft) {
+  return {
     petId: current.petId,
-    urgency: 'normal',
+    urgency: 'normal' as const,
     department: current.department,
     criteria: current.criteria,
     symptoms: current.symptoms,
     method: current.method,
     addressLine: current.addressLine,
+  };
+}
+
+async function persistConsultMatch(current: ConsultDraft, input: ConsultRequest) {
+  const result = await requestConsultMatch({
+    ...input,
+    userLat: current.userLat,
+    userLng: current.userLng,
   });
-  if (!parsed.success) {
-    redirect('/consult');
-  }
-  const result = await requestConsultMatch(parsed.data);
   await writeConsultDraft({
     ...current,
+    petId: input.petId,
+    petName: input.petName ?? current.petName,
     requestUuid: result.requestUuid,
-    fieldError: '',
+    fieldError: result.status === 'failed' ? result.message : '',
     overlay: '',
   });
-  redirect('/consult/session');
+  return result;
+}
+
+function redirectAfterConsultMatch(result: ConsultMatchResult): never {
+  if (result.status === 'matched') {
+    redirect('/consult/session');
+  }
+  redirect('/consult/matching');
+}
+
+export async function readConsultMatchView() {
+  const current = await readConsultDraft();
+  const parsed = consultStartSchema.safeParse(matchFields(current));
+  if (!parsed.success) {
+    return { status: 'invalid' as const, requestUuid: '', message: '' };
+  }
+  const pet = await ownedPet(parsed.data.petId);
+  if (!pet) {
+    return { status: 'invalid' as const, requestUuid: '', message: '' };
+  }
+  if (!current.requestUuid) {
+    if (current.fieldError) {
+      return { status: 'failed' as const, requestUuid: '', message: current.fieldError };
+    }
+    return { status: 'invalid' as const, requestUuid: '', message: '' };
+  }
+  const match = await readConsultMatch(current.requestUuid);
+  if (!match) {
+    return {
+      status: 'failed' as const,
+      requestUuid: current.requestUuid,
+      message: current.fieldError || '매칭 요청을 확인하지 못했습니다.',
+    };
+  }
+  return match;
+}
+
+export async function pollConsultMatch() {
+  const current = await readConsultDraft();
+  if (!current.requestUuid) {
+    redirect('/consult');
+  }
+  const match = await readConsultMatch(current.requestUuid);
+  if (!match) {
+    redirect('/consult?notice=match-failed');
+  }
+  if (match.status === 'matched') {
+    redirect('/consult/session');
+  }
 }
 
 export async function rematchConsult() {
-  redirect('/consult/matching');
+  const current = await readConsultDraft();
+  const parsed = consultStartSchema.safeParse(matchFields(current));
+  if (!parsed.success) {
+    redirect('/consult');
+  }
+  const pet = await ownedPet(parsed.data.petId);
+  if (!pet) {
+    redirect('/consult');
+  }
+  const result = await persistConsultMatch(
+    { ...current, petId: pet.id, petName: pet.name },
+    {
+      ...parsed.data,
+      petId: pet.id,
+      petName: pet.name,
+      requestUuid: '',
+    },
+  );
+  redirectAfterConsultMatch(result);
 }
 
 export async function stopConsultMatch() {
   const current = await readConsultDraft();
+  await cancelConsultMatch(current.requestUuid);
   await writeConsultDraft({ ...current, requestUuid: '', fieldError: '', overlay: '' });
   redirect('/consult');
 }
@@ -490,7 +617,8 @@ export async function submitConsultDone(
   };
 
   if (intent === 'open-sheet') {
-    const overlay: ConsultOverlay = payload === 'review' || payload === 'reserve' ? payload : '';
+    const overlay: ConsultOverlay =
+      payload === 'review' || payload === 'reserve' || payload === 'report' ? payload : '';
     const saved = { ...next, overlay };
     await writeConsultDraft(saved);
     return saved;
@@ -518,7 +646,39 @@ export async function submitConsultDone(
       return { ...next, overlay: 'review', fieldError: parsed.error.issues[0]?.message ?? '' };
     }
     prepareConsultReview(parsed.data);
+    const recorded = await recordConsultRating({
+      requestUuid: state.requestUuid,
+      score: parsed.data.rating,
+      note: parsed.data.review,
+    });
+    if (!recorded.ok) {
+      return { ...next, overlay: 'review', fieldError: recorded.message };
+    }
     const saved = { ...next, overlay: '' as const, fieldError: '' };
+    await writeConsultDraft(saved);
+    return saved;
+  }
+
+  if (intent === 'submit-report') {
+    const reason = readConsultText(formData, 'reason').trim();
+    if (!reason) {
+      return { ...next, overlay: 'report', fieldError: '신고 사유를 입력해 주세요.' };
+    }
+    const recorded = await recordConsultReport({ requestUuid: state.requestUuid, reason });
+    if (!recorded.ok) {
+      return { ...next, overlay: 'report', fieldError: recorded.message };
+    }
+    const saved = { ...next, overlay: 'reported' as const, fieldError: '' };
+    await writeConsultDraft(saved);
+    return saved;
+  }
+
+  if (intent === 'block-vet') {
+    const recorded = await recordConsultBlock(state.requestUuid);
+    if (!recorded.ok) {
+      return { ...next, fieldError: recorded.message };
+    }
+    const saved = { ...next, overlay: 'blocked' as const, fieldError: '' };
     await writeConsultDraft(saved);
     return saved;
   }

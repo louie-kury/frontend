@@ -1,8 +1,11 @@
 'use client';
 
 import { startTransition, useActionState, useState, useTransition } from 'react';
+import Link from 'next/link';
 import { ConsultPendingProvider } from '@/components/atoms/consult-pending';
-import { pets } from '@/components/home/home-data';
+import { pets as samplePets, type PetTheme } from '@/components/home/home-data';
+import { myPrimaryClass } from '@/components/atoms/my-field';
+import type { MyPet } from '@/domains/my/domain/catalog';
 import { submitConsultPrep } from '@/domains/consult/interface/actions';
 import { consultPrepView, type ConsultDraft } from '@/domains/consult/domain/model';
 import { FullEmergencyMap } from '@/components/molecules/emergency-map';
@@ -21,13 +24,44 @@ import {
 } from '@/domains/consult/domain/emergencyCenter';
 import { readDevicePosition } from '@/lib/devicePosition';
 
-export function ConsultPrepForm({ draft, notice }: { draft: ConsultDraft; notice: boolean }) {
+function petTheme(pet: MyPet): PetTheme {
+  const cat = pet.species === '고양이';
+  const sample = cat ? samplePets[2] : samplePets[0];
+  const detail = [pet.breed, pet.age, pet.weight].filter(Boolean).join(' · ');
+  return {
+    ...sample,
+    id: pet.id,
+    name: pet.name,
+    meta: [pet.name, detail].filter(Boolean).join(' · '),
+    detail: detail || pet.species || '반려동물',
+    greeting: [`오늘 ${pet.name}는`, '어떤 하루였나요?'],
+    photo: pet.photo || sample.photo,
+    photoAlt: `${pet.name} 프로필`,
+    recentTitle: `${pet.name}의 최근 대화`,
+  };
+}
+
+export function ConsultPrepForm({
+  draft,
+  notice,
+  pets,
+  signedOut,
+  petMessage,
+}: {
+  draft: ConsultDraft;
+  notice: boolean;
+  pets: MyPet[];
+  signedOut: boolean;
+  petMessage: string;
+}) {
   const [state, formAction, isPending] = useActionState(submitConsultPrep, consultPrepView(draft));
   const [profileOpen, setProfileOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
   const [locating, startLocate] = useTransition();
   const [sharing, startShare] = useTransition();
-  const pet = pets.find((item) => item.id === state.petId) ?? pets[0];
+  const themes = pets.map(petTheme);
+  const pet = themes.find((item) => item.id === state.petId) ?? themes[0];
+  const hasPet = Boolean(pet);
   const center =
     state.userLat != null && state.userLng != null
       ? nearestEmergencyCenterByPoint(state.userLat, state.userLng)
@@ -85,64 +119,73 @@ export function ConsultPrepForm({ draft, notice }: { draft: ConsultDraft; notice
       >
         <ScreenColumn className="bg-[#faf6f2]">
           <ConsultPrepHeader
-            background={pet.background}
-            onDark={pet.id === 'nabi'}
+            background={pet?.background ?? 'bg-[#f3ebe7]'}
+            onDark={pet?.background === 'bg-[#674b6b]'}
             addressLine={state.addressLine}
           />
-          <PetCarousel
-            mode="consult"
-            expandLabel="펼치기"
-            collapseLabel="접기"
-            activeId={state.petId}
-            collapsed={!profileOpen}
-            onActiveChange={(id) => {
-              if (id !== state.petId) {
-                submitIntent(`set-pet:${id}`);
-              }
-            }}
-            onCollapse={() => setProfileOpen(false)}
-            onExpand={() => setProfileOpen(true)}
-            onVerticalScroll={() => {}}
-          />
-          <ConsultUrgencySwitch
-            urgency={emergency ? 'emergency' : state.urgency}
-            emergencyBusy={locating || isPending}
-            onNormal={() => setMapOpen(false)}
-            onEmergency={() => locate('locate')}
-          />
-          {emergency ? (
-            <ConsultEmergencyPanel
-              center={center}
-              userPoint={userPoint}
-              locationState={locating ? 'searching' : state.locationStatus}
-              distanceLabel={state.distanceLabel}
-              shareState={sharing ? 'sending' : state.shareStatus}
-              onOpenMap={() => setMapOpen(true)}
-              onLocate={() => locate('locate')}
+          {hasPet ? (
+            <PetCarousel
+              items={themes}
+              mode="consult"
+              expandLabel="펼치기"
+              collapseLabel="접기"
+              activeId={pet.id}
+              collapsed={!profileOpen}
+              onActiveChange={(id) => {
+                if (id !== state.petId) {
+                  submitIntent(`set-pet:${id}`);
+                }
+              }}
+              onCollapse={() => setProfileOpen(false)}
+              onExpand={() => setProfileOpen(true)}
+              onVerticalScroll={() => {}}
             />
           ) : (
-            <ConsultPrepFields
-              department={state.department}
-              criteria={state.criteria}
-              symptoms={state.symptoms}
-              fieldError={state.fieldError}
-              onDepartment={(value) => submitIntent(`set-department:${value}`)}
-              onCriteria={(value) => submitIntent(`set-criteria:${value}`)}
-              onSymptom={(value) => submitIntent(`set-symptoms:${value}`)}
-            />
+            <PetRegisterGuide signedOut={signedOut} message={petMessage} />
           )}
-          {emergency ? (
-            <ConsultEmergencyActions
-              background={pet.background}
-              centerName={center.name}
-              phone={center.phone}
-              shareState={sharing ? 'sending' : state.shareStatus}
-              busy={isPending || locating}
-              onShare={shareLocation}
-            />
-          ) : (
-            <ConsultMethodPicker ready={ready} />
-          )}
+          {hasPet && pet ? (
+            <>
+              <ConsultUrgencySwitch
+                urgency={emergency ? 'emergency' : state.urgency}
+                emergencyBusy={locating || isPending}
+                onNormal={() => setMapOpen(false)}
+                onEmergency={() => locate('locate')}
+              />
+              {emergency ? (
+                <ConsultEmergencyPanel
+                  center={center}
+                  userPoint={userPoint}
+                  locationState={locating ? 'searching' : state.locationStatus}
+                  distanceLabel={state.distanceLabel}
+                  shareState={sharing ? 'sending' : state.shareStatus}
+                  onOpenMap={() => setMapOpen(true)}
+                  onLocate={() => locate('locate')}
+                />
+              ) : (
+                <ConsultPrepFields
+                  department={state.department}
+                  criteria={state.criteria}
+                  symptoms={state.symptoms}
+                  fieldError={state.fieldError}
+                  onDepartment={(value) => submitIntent(`set-department:${value}`)}
+                  onCriteria={(value) => submitIntent(`set-criteria:${value}`)}
+                  onSymptom={(value) => submitIntent(`set-symptoms:${value}`)}
+                />
+              )}
+              {emergency ? (
+                <ConsultEmergencyActions
+                  background={pet.background}
+                  centerName={center.name}
+                  phone={center.phone}
+                  shareState={sharing ? 'sending' : state.shareStatus}
+                  busy={isPending || locating}
+                  onShare={shareLocation}
+                />
+              ) : (
+                <ConsultMethodPicker ready={ready} />
+              )}
+            </>
+          ) : null}
         </ScreenColumn>
         {notice ? (
           <Text
@@ -163,5 +206,31 @@ export function ConsultPrepForm({ draft, notice }: { draft: ConsultDraft; notice
         />
       ) : null}
     </ScreenForm>
+  );
+}
+
+function PetRegisterGuide({ signedOut, message }: { signedOut: boolean; message: string }) {
+  const unavailable = !signedOut && Boolean(message);
+  return (
+    <div className="mx-5 mt-4 rounded-[22px] border border-[#e6d8d2] bg-white px-5 py-6 text-center">
+      <Text weight="bold">
+        {signedOut
+          ? '로그인 후 반려동물을 등록해 주세요.'
+          : unavailable
+            ? '반려동물을 불러오지 못했어요'
+            : '등록된 반려동물이 없습니다.'}
+      </Text>
+      <Text size="caption" tone="muted" className="mt-2">
+        {signedOut
+          ? '상담은 내가 등록한 반려동물로 진행합니다.'
+          : message || '상담을 시작하려면 반려동물을 먼저 등록해 주세요.'}
+      </Text>
+      <Link
+        href={signedOut ? '/login?callbackUrl=%2Fconsult' : '/my/pets/new'}
+        className={`${myPrimaryClass} mt-4`}
+      >
+        {signedOut ? '로그인' : '반려동물 등록'}
+      </Link>
+    </div>
   );
 }

@@ -8,11 +8,8 @@ export const matchApiUrl = {
     getUserData: '/auth-service/api/auth/me',
   },
   matching: {
-    requests: '/matching-service/api/matching/requests',
-    waves: (requestUuid: string) =>
-      `/matching-service/api/matching/requests/${encodeURIComponent(requestUuid)}/waves`,
-    requestStatus: (requestUuid: string) =>
-      `/matching-service/api/matching/requests/${encodeURIComponent(requestUuid)}/status`,
+    consultations: '/matching-service/api/consultations',
+    medicalSubjects: '/matching-service/api/medical-subjects',
   },
   board: {
     boards: '/board-service/api/boards',

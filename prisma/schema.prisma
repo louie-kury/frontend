@@ -17,8 +17,11 @@ model ConsultRoom {
   petName     String?
   symptoms    String?
   vetUuid     String?
+  vetAccountId String?
   vetName     String?
   vetSpecialty String?
+  desiredDepartment String?
+  declinedVetUuids String[]
   hospitalUuid String?
   hospitalName String?
   hospitalAddress String?
