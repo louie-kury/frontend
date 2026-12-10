@@ -36,13 +36,29 @@ export type ConsultDraft = {
   seq: number;
 };
 
-export type ConsultPrepState = {
-  fieldError: string;
+export type ConsultLocationStatus =
+  '' | 'found' | 'unsupported' | 'denied' | 'unavailable' | 'timeout';
+
+export type ConsultShareStatus = '' | 'sent' | 'blocked';
+
+export type ConsultPrepState = ConsultDraft & {
+  locationStatus: ConsultLocationStatus;
+  distanceLabel: string;
+  userLat: number | null;
+  userLng: number | null;
+  shareStatus: ConsultShareStatus;
 };
 
-export const initialConsultPrepState: ConsultPrepState = {
-  fieldError: '',
-};
+export function consultPrepView(draft: ConsultDraft): ConsultPrepState {
+  return {
+    ...draft,
+    locationStatus: '',
+    distanceLabel: '',
+    userLat: null,
+    userLng: null,
+    shareStatus: '',
+  };
+}
 
 export const initialConsultDraft: ConsultDraft = {
   petId: 'choco',

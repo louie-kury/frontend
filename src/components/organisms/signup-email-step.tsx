@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { SignupFormState } from '@/domains/signup/domain/state';
 import { AuthIcon } from '@/components/auth/auth-icon';
 import { SignupCodeTimer, remainingEmailSeconds } from '@/components/atoms/signup-code-timer';
@@ -18,15 +18,18 @@ import {
 const DOMAINS = ['gmail.com', 'naver.com', 'daum.net', '직접 입력'];
 
 export function SignupEmailStep({ state }: { state: SignupFormState }) {
+  return <EmailFields key={state.seq} state={state} />;
+}
+
+function EmailFields({ state }: { state: SignupFormState }) {
   const locked = state.emailLocked;
   const left = remainingEmailSeconds(state.emailSentAt);
-  const [domain, setDomain] = useState(state.emailDomain);
-  const [custom, setCustom] = useState(state.emailDomainCustom);
+  const domainRef = useRef<HTMLInputElement>(null);
+  const [customOpen, setCustomOpen] = useState(state.emailDomain === '직접 입력');
   return (
     <div className="flex flex-col gap-3">
       <h1 className="text-[26px] leading-9 font-bold">이메일</h1>
-      <input type="hidden" name="emailDomain" value={domain} />
-      <input type="hidden" name="emailDomainCustom" value={domain === '직접 입력' ? custom : ''} />
+      <input ref={domainRef} type="hidden" name="emailDomain" defaultValue={state.emailDomain} />
       <div className="flex h-14 items-center overflow-hidden rounded-xl border border-[#e6d8d2] bg-white">
         <input
           name="emailLocal"
@@ -37,28 +40,42 @@ export function SignupEmailStep({ state }: { state: SignupFormState }) {
           className="min-w-0 flex-1 bg-transparent px-3.5 text-base outline-none placeholder:text-[#8d7266] read-only:text-[#8d7266]"
         />
         <span className="text-sm text-[#8d7266]">@</span>
-        {domain === '직접 입력' ? (
+        {customOpen ? (
           <>
             <input
-              value={custom}
+              name="emailDomainCustom"
+              defaultValue={state.emailDomainCustom}
               readOnly={locked}
               placeholder="example.com"
               aria-label="이메일 도메인"
-              onChange={(event) => setCustom(event.target.value)}
               className="min-w-0 flex-1 bg-transparent px-3 text-base outline-none placeholder:text-[#8d7266] read-only:text-[#8d7266]"
             />
             <button
               type="button"
               aria-label="도메인 목록"
               disabled={locked}
-              onClick={() => setDomain('')}
+              onClick={() => {
+                if (domainRef.current) {
+                  domainRef.current.value = '';
+                }
+                setCustomOpen(false);
+              }}
               className="mr-1 flex size-11 shrink-0 items-center justify-center disabled:opacity-40"
             >
               <AuthIcon name="chevron-down" width={24} height={24} alt="" />
             </button>
           </>
         ) : (
-          <Select value={domain || undefined} onValueChange={setDomain} disabled={locked}>
+          <Select
+            defaultValue={state.emailDomain || undefined}
+            onValueChange={(value) => {
+              if (domainRef.current) {
+                domainRef.current.value = value;
+              }
+              setCustomOpen(value === '직접 입력');
+            }}
+            disabled={locked}
+          >
             <SelectTrigger bare aria-label="이메일 도메인" className="w-[46%]">
               <SelectValue placeholder="도메인" />
             </SelectTrigger>

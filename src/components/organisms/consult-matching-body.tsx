@@ -3,16 +3,18 @@
 import { useEffect, useState } from 'react';
 import { stopConsultMatch } from '@/domains/consult/interface/actions';
 import { ConsultIcon } from '@/components/atoms/consult-icon';
+import { ConsultProgressButton } from '@/components/atoms/consult-progress-button';
 import { ConsultMatchingMark } from '@/components/atoms/consult-status-mark';
 import { BottomDrawer } from '@/components/molecules/bottom-drawer';
 import { ConsultScreen } from '@/components/templates/consult-screen';
-import {
-  primarySplitClass,
-  secondaryActionClass,
-  secondarySplitClass,
-} from '@/components/ui/action-button';
 import { Section } from '@/components/ui/section';
 import { Heading, Text } from '@/components/ui/type';
+
+const matchSecondaryClass =
+  'flex h-12 w-full items-center justify-center rounded-[13px] border border-[#e6d8d2] bg-white text-[15px] font-medium text-[#4e3b3d] shadow-none';
+
+const matchSecondarySplitClass =
+  'flex h-12 flex-1 items-center justify-center rounded-[13px] border border-[#e6d8d2] bg-white text-[15px] font-medium text-[#4e3b3d] shadow-none';
 
 export function ConsultMatchingBody({ name, meta }: { name: string; meta: string }) {
   const [stopOpen, setStopOpen] = useState(false);
@@ -60,7 +62,7 @@ export function ConsultMatchingBody({ name, meta }: { name: string; meta: string
         <button
           type="button"
           onClick={() => setStopOpen(true)}
-          className={`${secondaryActionClass} mt-5`}
+          className={`${matchSecondaryClass} mt-5`}
         >
           돌아가기
         </button>
@@ -69,13 +71,13 @@ export function ConsultMatchingBody({ name, meta }: { name: string; meta: string
             <button
               type="button"
               onClick={() => setStopOpen(false)}
-              className={secondarySplitClass}
+              className={matchSecondarySplitClass}
             >
               취소
             </button>
-            <button type="submit" formAction={stopConsultMatch} className={primarySplitClass}>
+            <ConsultProgressButton layout="split" formAction={stopConsultMatch}>
               확인
-            </button>
+            </ConsultProgressButton>
           </div>
         </BottomDrawer>
       </div>

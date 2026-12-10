@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { SignupFieldMessage } from '@/components/atoms/signup-field-message';
+import { SignupSubmitButton } from '@/components/atoms/signup-submit-button';
 import { signupInputClass } from '@/components/atoms/signup-text-input';
 import { PostcodeModal } from '@/components/molecules/postcode-modal';
 
@@ -16,15 +17,17 @@ export function SignupAddressFields({
   detail: string;
   error: string;
 }) {
-  const [zipCode, setZipCode] = useState(zip);
-  const [street, setStreet] = useState(address);
   const [open, setOpen] = useState(false);
+  const zipRef = useRef<HTMLInputElement>(null);
+  const streetRef = useRef<HTMLInputElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
   return (
     <div className="flex flex-col gap-3">
       <div className="flex gap-2.5">
         <input
+          ref={zipRef}
           name="zip"
-          value={zipCode}
+          defaultValue={zip}
           readOnly
           placeholder="우편번호"
           onClick={() => setOpen(true)}
@@ -39,8 +42,9 @@ export function SignupAddressFields({
         </button>
       </div>
       <input
+        ref={streetRef}
         name="address"
-        value={street}
+        defaultValue={address}
         readOnly
         placeholder="주소"
         onClick={() => setOpen(true)}
@@ -52,14 +56,27 @@ export function SignupAddressFields({
         placeholder="상세주소"
         className={signupInputClass}
       />
+      <SignupSubmitButton
+        ref={submitRef}
+        intent="set-address"
+        pendingLabel="주소 저장"
+        className="hidden"
+      >
+        주소 저장
+      </SignupSubmitButton>
       {error ? <SignupFieldMessage>{error}</SignupFieldMessage> : null}
       {open ? (
         <PostcodeModal
           onClose={() => setOpen(false)}
           onSelect={(selected) => {
-            setZipCode(selected.zip);
-            setStreet(selected.address);
+            if (zipRef.current) {
+              zipRef.current.value = selected.zip;
+            }
+            if (streetRef.current) {
+              streetRef.current.value = selected.address;
+            }
             setOpen(false);
+            submitRef.current?.click();
           }}
         />
       ) : null}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useFormStatus } from 'react-dom';
+import type { Ref } from 'react';
 import type { SignupIntent } from '@/domains/signup/domain/state';
 import { useSignupPending } from '@/components/atoms/signup-pending';
 
@@ -11,6 +12,7 @@ export function SignupSubmitButton({
   className,
   disabled = false,
   ariaLabel,
+  ref,
 }: {
   intent: SignupIntent;
   children: React.ReactNode;
@@ -18,6 +20,7 @@ export function SignupSubmitButton({
   className?: string;
   disabled?: boolean;
   ariaLabel?: string;
+  ref?: Ref<HTMLButtonElement>;
 }) {
   const status = useFormStatus();
   const pendingState = useSignupPending();
@@ -34,6 +37,7 @@ export function SignupSubmitButton({
       aria-label={ariaLabel}
       aria-busy={pending}
       className={className}
+      ref={ref}
     >
       {pending ? pendingLabel : children}
     </button>

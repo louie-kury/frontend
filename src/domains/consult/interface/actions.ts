@@ -3,6 +3,7 @@
 import {
   pollConsultMatch as runPollConsultMatch,
   rematchConsult as runRematchConsult,
+  previewConsultLocation as runPreviewConsultLocation,
   saveConsultLocation as runSaveConsultLocation,
   stopConsultMatch as runStopConsultMatch,
   submitConsultAddress as runSubmitConsultAddress,
@@ -14,6 +15,8 @@ import { shareEmergencyLocation } from '@/domains/consult/application/shareEmerg
 import { reverseGeocode } from '@/domains/consult/infrastructure/geo/reverseGeocode';
 import { consultEmergency } from '@/domains/consult/composition';
 import type { ConsultDraft, ConsultPrepState } from '@/domains/consult/domain/model';
+import { consultEmergencyShareSchema, consultPointSchema } from '@/schema/consultSchema';
+import type { ConsultLocationPreview } from '@/domains/consult/application/consultFlow';
 
 export async function submitConsultPrep(state: ConsultPrepState, formData: FormData) {
   return runSubmitConsultPrep(state, formData);
@@ -25,6 +28,10 @@ export async function submitConsultAddress(formData: FormData) {
 
 export async function saveConsultLocation(formData: FormData) {
   return runSaveConsultLocation(formData);
+}
+
+export async function previewConsultLocation(state: ConsultLocationPreview, formData: FormData) {
+  return runPreviewConsultLocation(state, formData);
 }
 
 export async function pollConsultMatch() {
@@ -48,17 +55,11 @@ export async function submitConsultDone(state: ConsultDraft, formData: FormData)
 }
 
 export async function lookupConsultPlace(lat: number, lng: number) {
-  if (
-    !Number.isFinite(lat) ||
-    !Number.isFinite(lng) ||
-    lat < -90 ||
-    lat > 90 ||
-    lng < -180 ||
-    lng > 180
-  ) {
+  const parsed = consultPointSchema.safeParse({ lat: String(lat), lng: String(lng) });
+  if (!parsed.success) {
     return { line: '', parcel: '' };
   }
-  return reverseGeocode(lat, lng);
+  return reverseGeocode(parsed.data.lat, parsed.data.lng);
 }
 
 export async function shareConsultEmergencyLocation(input: {
@@ -66,11 +67,9 @@ export async function shareConsultEmergencyLocation(input: {
   lat: number;
   lng: number;
 }) {
-  if (!Number.isFinite(input.lat) || !Number.isFinite(input.lng)) {
+  const parsed = consultEmergencyShareSchema.safeParse(input);
+  if (!parsed.success) {
     return { ok: false as const, reason: 'unknown-center' as const };
   }
-  if (input.lat < -90 || input.lat > 90 || input.lng < -180 || input.lng > 180) {
-    return { ok: false as const, reason: 'unknown-center' as const };
-  }
-  return shareEmergencyLocation(consultEmergency, input);
+  return shareEmergencyLocation(consultEmergency, parsed.data);
 }

@@ -12,10 +12,17 @@
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1187.0",
+    "@prisma/client": "^6.19.3",
     "@radix-ui/react-select": "^2.4.1",
+    "@tiptap/extension-placeholder": "^3.35.2",
+    "@tiptap/pm": "^3.35.2",
+    "@tiptap/react": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
     "geist": "^1.9.2",
     "jose": "^6.2.19",
     "lucide-react": "^1.88.0",
+    "mysql2": "^3.26.4",
     "next": "16.4.6",
     "next-auth": "^4.24.15",
     "react": "19.3.0",
@@ -36,6 +43,7 @@
     "postcss": "^8.5.33",
     "prettier": "^3.10.1",
     "prettier-plugin-tailwindcss": "^0.8.1",
+    "prisma": "^6.19.3",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
   }

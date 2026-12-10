@@ -29,7 +29,7 @@ export function SignupPasswordField({
         <input
           name="password"
           type={visible ? 'text' : 'password'}
-          value={password}
+          defaultValue={defaultValue}
           autoComplete="new-password"
           placeholder="비밀번호"
           aria-describedby="password-rules"

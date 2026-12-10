@@ -9,8 +9,9 @@ async function login(input: { email: string; password: string }) {
     return result;
   }
   const data = result.data;
-  const loginId = data.loginId ?? input.email;
-  const id = data.authUuid ?? (data.userId != null ? String(data.userId) : loginId);
+  const claims = accessClaims(data.accessToken);
+  const loginId = data.loginId ?? (claims.loginId || input.email);
+  const id = data.authUuid ?? (claims.sub || (data.userId != null ? String(data.userId) : loginId));
   return {
     ok: true as const,
     user: {
@@ -39,6 +40,23 @@ function linkSocialAccount(input: SocialLinkInput) {
     name: input.name ?? null,
     profileImageUrl: input.profileImageUrl ?? null,
   });
+}
+
+function accessClaims(accessToken: string) {
+  const payload = accessToken.split('.')[1];
+  if (!payload) return { sub: '', loginId: '' };
+  try {
+    const json = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
+      sub?: unknown;
+      loginId?: unknown;
+    };
+    return {
+      sub: typeof json.sub === 'string' ? json.sub : '',
+      loginId: typeof json.loginId === 'string' ? json.loginId : '',
+    };
+  } catch {
+    return { sub: '', loginId: '' };
+  }
 }
 
 export const springAuthAdapter: AuthPort = {

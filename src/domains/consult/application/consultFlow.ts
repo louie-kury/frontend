@@ -1,9 +1,15 @@
 import { redirect } from 'next/navigation';
 import {
+  consultRoomIsClosed,
+  finishConsultChat,
+  sendConsultChatLine,
+} from '@/domains/consult/application/consultChat';
+import {
   prepareConsultReview,
   prepareVisitReservation,
   readConsultDraft,
   requestConsultMatch,
+  shareConsultEmergency,
   writeConsultDraft,
 } from '@/domains/consult/application/consultService';
 import {
@@ -12,20 +18,33 @@ import {
   type ConsultMethod,
 } from '@/domains/consult/domain/catalog';
 import {
+  emergencyDistanceKm,
+  formatEmergencyDistance,
+  nearestEmergencyCenterByPoint,
+} from '@/domains/consult/domain/emergencyCenter';
+import {
   initialConsultDraft,
-  parseConsultMessages,
   readConsultText,
   type ConsultDraft,
+  type ConsultLocationStatus,
   type ConsultOverlay,
   type ConsultPanel,
   type ConsultPrepState,
   type ConsultUrgency,
 } from '@/domains/consult/domain/model';
 import {
+  consultAddressLineSchema,
+  consultCriteriaSchema,
+  consultDepartmentSchema,
+  consultLocateFailureSchema,
   consultMessageSchema,
+  consultPetSchema,
+  consultPointSchema,
   consultReviewSchema,
   consultReserveSchema,
   consultStartSchema,
+  consultSymptomSchema,
+  consultUrgencySchema,
 } from '@/schema/consultSchema';
 
 function readPet(value: string): ConsultDraft['petId'] {
@@ -75,14 +94,17 @@ function splitIntent(formData: FormData) {
 }
 
 function draftFromPrep(formData: FormData, current: ConsultDraft): ConsultDraft {
+  const petId = readConsultText(formData, 'petId');
+  const urgency = readConsultText(formData, 'urgency');
+  const method = readConsultText(formData, 'method');
   return {
     ...current,
-    petId: readPet(readConsultText(formData, 'petId')),
-    urgency: readUrgency(readConsultText(formData, 'urgency')),
-    department: readConsultText(formData, 'department'),
-    criteria: readConsultText(formData, 'criteria'),
-    symptoms: readConsultText(formData, 'symptoms'),
-    method: readMethod(readConsultText(formData, 'method')),
+    ...(petId ? { petId: readPet(petId) } : {}),
+    ...(urgency ? { urgency: readUrgency(urgency) } : {}),
+    ...(formData.has('department') ? { department: readConsultText(formData, 'department') } : {}),
+    ...(formData.has('criteria') ? { criteria: readConsultText(formData, 'criteria') } : {}),
+    ...(formData.has('symptoms') ? { symptoms: readConsultText(formData, 'symptoms') } : {}),
+    ...(method ? { method: readMethod(method) } : {}),
     addressId: readConsultText(formData, 'addressId') || current.addressId,
     addressLabel: readConsultText(formData, 'addressLabel') || current.addressLabel,
     addressLine: readConsultText(formData, 'addressLine') || current.addressLine,
@@ -94,13 +116,18 @@ function draftFromPrep(formData: FormData, current: ConsultDraft): ConsultDraft 
   };
 }
 
-function clockLabel() {
-  const now = new Date();
-  const hour = now.getHours();
-  const minute = String(now.getMinutes()).padStart(2, '0');
-  const mark = hour < 12 ? '오전' : '오후';
-  const shown = hour % 12 || 12;
-  return `${mark} ${shown}:${minute}`;
+async function savePrep(current: ConsultDraft, patch: Partial<ConsultDraft>) {
+  const next = { ...current, ...patch, fieldError: '', seq: current.seq + 1 };
+  await writeConsultDraft(next);
+  return next;
+}
+
+function prepView(state: ConsultPrepState, draft: ConsultDraft): ConsultPrepState {
+  return { ...state, ...draft };
+}
+
+function fieldErrorOf(error: { issues: { message: string }[] }) {
+  return error.issues[0]?.message ?? '입력값을 확인해 주세요.';
 }
 
 export async function submitConsultPrep(
@@ -108,15 +135,98 @@ export async function submitConsultPrep(
   formData: FormData,
 ): Promise<ConsultPrepState> {
   const current = await readConsultDraft();
-  const draft = draftFromPrep(formData, current);
   const { intent, payload } = splitIntent(formData);
 
+  if (intent === 'set-pet') {
+    const parsed = consultPetSchema.safeParse(payload);
+    if (!parsed.success) {
+      return { ...state, fieldError: fieldErrorOf(parsed.error) };
+    }
+    return prepView(state, await savePrep(current, { petId: parsed.data }));
+  }
+
+  if (intent === 'set-urgency') {
+    const parsed = consultUrgencySchema.safeParse(payload);
+    if (!parsed.success) {
+      return { ...state, fieldError: fieldErrorOf(parsed.error) };
+    }
+    return prepView(state, await savePrep(current, { urgency: parsed.data }));
+  }
+
+  if (intent === 'set-department') {
+    const parsed = consultDepartmentSchema.safeParse(payload);
+    if (!parsed.success) {
+      return { ...state, fieldError: fieldErrorOf(parsed.error) };
+    }
+    return prepView(state, await savePrep(current, { department: parsed.data }));
+  }
+
+  if (intent === 'set-criteria') {
+    const parsed = consultCriteriaSchema.safeParse(payload);
+    if (!parsed.success) {
+      return { ...state, fieldError: fieldErrorOf(parsed.error) };
+    }
+    return prepView(state, await savePrep(current, { criteria: parsed.data }));
+  }
+
+  if (intent === 'set-symptoms') {
+    const parsed = consultSymptomSchema.safeParse(payload);
+    if (!parsed.success) {
+      return { ...state, fieldError: fieldErrorOf(parsed.error) };
+    }
+    return prepView(state, await savePrep(current, { symptoms: parsed.data }));
+  }
+
+  if (intent === 'locate' || intent === 'share-location') {
+    const parsed = consultPointSchema.safeParse({
+      lat: readConsultText(formData, 'lat'),
+      lng: readConsultText(formData, 'lng'),
+    });
+    if (!parsed.success) {
+      return { ...state, locationStatus: 'unavailable', distanceLabel: '', fieldError: '' };
+    }
+    const center = nearestEmergencyCenterByPoint(parsed.data.lat, parsed.data.lng);
+    const next = await savePrep(current, { urgency: 'emergency' });
+    const shared =
+      intent === 'share-location'
+        ? await shareConsultEmergency({
+            centerId: center.id,
+            lat: parsed.data.lat,
+            lng: parsed.data.lng,
+          })
+        : null;
+    return {
+      ...prepView(state, next),
+      locationStatus: 'found',
+      distanceLabel: formatEmergencyDistance(
+        emergencyDistanceKm(center, parsed.data.lat, parsed.data.lng),
+      ),
+      userLat: parsed.data.lat,
+      userLng: parsed.data.lng,
+      shareStatus: shared ? (shared.ok ? 'sent' : 'blocked') : '',
+    };
+  }
+
+  if (intent === 'locate-failed') {
+    const parsed = consultLocateFailureSchema.safeParse(readConsultText(formData, 'reason'));
+    const next = await savePrep(current, { urgency: 'emergency' });
+    return {
+      ...prepView(state, next),
+      locationStatus: parsed.success ? parsed.data : 'unavailable',
+      distanceLabel: '',
+      userLat: null,
+      userLng: null,
+      shareStatus: '',
+    };
+  }
+
   if (intent === 'open-address') {
-    await writeConsultDraft(draft);
+    await writeConsultDraft(draftFromPrep(formData, current));
     redirect('/consult/address');
   }
 
   if (intent === 'start') {
+    const draft = draftFromPrep(formData, current);
     const method = readMethod(payload);
     const parsed = consultStartSchema.safeParse({
       petId: draft.petId,
@@ -128,7 +238,7 @@ export async function submitConsultPrep(
       addressLine: draft.addressLine,
     });
     if (!parsed.success) {
-      return { fieldError: parsed.error.issues[0]?.message ?? '상담 정보를 확인해 주세요.' };
+      return { ...prepView(state, draft), fieldError: fieldErrorOf(parsed.error) };
     }
     await writeConsultDraft({
       ...draft,
@@ -147,15 +257,15 @@ export async function submitConsultAddress(formData: FormData) {
   const { intent, payload } = splitIntent(formData);
 
   if (intent === 'save-found-address') {
-    const line = readConsultText(formData, 'foundAddress').trim();
-    if (!line) {
+    const parsed = consultAddressLineSchema.safeParse(readConsultText(formData, 'foundAddress'));
+    if (!parsed.success) {
       redirect('/consult/address');
     }
     await writeConsultDraft({
       ...current,
       addressId: 'found',
       addressLabel: '주소',
-      addressLine: line,
+      addressLine: parsed.data,
       addressQuery: '',
     });
     redirect('/consult?notice=address');
@@ -194,17 +304,47 @@ export async function submitConsultAddress(formData: FormData) {
   }
 }
 
+export type ConsultLocationPreview = {
+  fieldError: string;
+  locationStatus: ConsultLocationStatus;
+};
+
+export async function previewConsultLocation(
+  _state: ConsultLocationPreview,
+  formData: FormData,
+): Promise<ConsultLocationPreview> {
+  if (readConsultText(formData, 'intent') === 'locate-failed') {
+    const parsed = consultLocateFailureSchema.safeParse(readConsultText(formData, 'reason'));
+    return {
+      fieldError: '',
+      locationStatus: parsed.success ? parsed.data : 'unavailable',
+    };
+  }
+  const parsed = consultPointSchema.safeParse({
+    lat: readConsultText(formData, 'lat'),
+    lng: readConsultText(formData, 'lng'),
+  });
+  if (!parsed.success) {
+    return { fieldError: '위치를 확인해 주세요.', locationStatus: 'unavailable' };
+  }
+  const params = new URLSearchParams({
+    lat: String(parsed.data.lat),
+    lng: String(parsed.data.lng),
+  });
+  redirect(`/consult/address/location?${params.toString()}`);
+}
+
 export async function saveConsultLocation(formData: FormData) {
   const current = await readConsultDraft();
-  const line = readConsultText(formData, 'addressLine').trim();
-  if (!line) {
+  const parsed = consultAddressLineSchema.safeParse(readConsultText(formData, 'addressLine'));
+  if (!parsed.success) {
     redirect('/consult/address');
   }
   await writeConsultDraft({
     ...current,
     addressId: 'location',
     addressLabel: '현재 위치',
-    addressLine: line,
+    addressLine: parsed.data,
     addressQuery: '',
   });
   redirect('/consult?notice=address');
@@ -261,7 +401,7 @@ export async function submitConsultSession(
 
   if (intent === 'set-method') {
     const method = readMethod(payload);
-    if (!method || method === state.method) {
+    if (!method || method === state.method || (await consultRoomIsClosed(state.requestUuid))) {
       return state;
     }
     const saved = { ...next, method, panel: '' as const, overlay: '' as const };
@@ -276,15 +416,18 @@ export async function submitConsultSession(
   }
 
   if (intent === 'send') {
+    if (await consultRoomIsClosed(state.requestUuid)) {
+      return state;
+    }
     const parsed = consultMessageSchema.safeParse(readConsultText(formData, 'draftMessage'));
     if (!parsed.success) {
       const saved = { ...next, overlay: '' as const };
       await writeConsultDraft(saved);
       return saved;
     }
-    const lines = parseConsultMessages(next.extraMessages);
-    lines.push({ from: 'me', text: parsed.data, time: clockLabel() });
-    const saved = { ...next, extraMessages: JSON.stringify(lines), overlay: '' as const };
+    const roomId = readConsultText(formData, 'roomId');
+    await sendConsultChatLine({ roomId, text: parsed.data });
+    const saved = { ...next, overlay: '' as const };
     await writeConsultDraft(saved);
     return saved;
   }
@@ -296,6 +439,9 @@ export async function submitConsultSession(
   }
 
   if (intent === 'open-extend') {
+    if (await consultRoomIsClosed(state.requestUuid)) {
+      return state;
+    }
     const saved = { ...next, overlay: 'extend' as const };
     await writeConsultDraft(saved);
     return saved;
@@ -310,6 +456,11 @@ export async function submitConsultSession(
   if (intent === 'confirm-end') {
     const saved = { ...next, overlay: '' as const, panel: '' as const };
     await writeConsultDraft(saved);
+    try {
+      await finishConsultChat();
+    } catch {
+      // Ending the screen still continues when the chat store is unavailable.
+    }
     redirect('/consult/done');
   }
 

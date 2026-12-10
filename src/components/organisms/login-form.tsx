@@ -1,62 +1,53 @@
 'use client';
 
-import { startTransition, useState } from 'react';
+import { useActionState, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
 import { signIn } from 'next-auth/react';
+import { useFormStatus } from 'react-dom';
 import { FieldLabel, PrimaryButton, TextField } from '@/components/auth/auth-ui';
-import { loginWithCredentials } from '@/domains/auth/interface/actions';
+import { submitLogin, type LoginFormState } from '@/domains/auth/interface/actions';
 import { consumeReturnPath } from '@/lib/returnToAction';
+
+const initialLoginState: LoginFormState = { fieldError: '', accepted: false };
 
 export function LoginForm() {
   const router = useRouter();
-  const [userId, setUserId] = useState('');
-  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [message, setMessage] = useState('');
-  const ready = userId.trim().length > 0 && password.length > 0;
+  const [state, formAction] = useActionState(loginFromForm, initialLoginState);
 
-  async function submitLogin() {
-    setMessage('');
-    const checked = await loginWithCredentials(userId, password);
-    if (!checked.ok) {
-      setMessage(checked.message);
-      return;
+  async function loginFromForm(current: LoginFormState, formData: FormData) {
+    const checked = await submitLogin(current, formData);
+    if (!checked.accepted) {
+      return checked;
     }
+    const userId = formData.get('username');
+    const password = formData.get('password');
     const result = await signIn('credentials', {
-      email: userId,
-      password,
+      email: typeof userId === 'string' ? userId : '',
+      password: typeof password === 'string' ? password : '',
       redirect: false,
       callbackUrl: '/',
     });
     if (result?.error) {
-      setMessage('로그인 세션을 만들지 못했습니다. 잠시 후 다시 시도해 주세요.');
-      return;
+      return {
+        fieldError: '로그인 세션을 만들지 못했습니다. 잠시 후 다시 시도해 주세요.',
+        accepted: false,
+      };
     }
     const next = await consumeReturnPath();
-    startTransition(() => {
-      router.replace(next);
-      router.refresh();
-    });
+    router.replace(next);
+    router.refresh();
+    return { fieldError: '', accepted: true };
   }
 
   return (
-    <form
-      className="mt-8 flex flex-col gap-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (ready) {
-          void submitLogin();
-        }
-      }}
-    >
+    <form action={formAction} noValidate className="mt-8 flex flex-col gap-4">
       <TextField
         label="아이디"
         name="username"
         autoComplete="username"
-        value={userId}
         placeholder="아이디를 입력해주세요"
-        onChange={(event) => setUserId(event.target.value)}
       />
       <label className="flex flex-col gap-2">
         <FieldLabel>비밀번호</FieldLabel>
@@ -65,9 +56,7 @@ export function LoginForm() {
             name="password"
             autoComplete="current-password"
             type={showPassword ? 'text' : 'password'}
-            value={password}
             placeholder="비밀번호를 입력해 주세요"
-            onChange={(event) => setPassword(event.target.value)}
             className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-[#8d7266]"
           />
           <button
@@ -84,10 +73,17 @@ export function LoginForm() {
           </button>
         </span>
       </label>
-      {message ? <p className="text-sm text-[#c4513a]">{message}</p> : null}
-      <PrimaryButton type="submit" enabled={ready}>
-        로그인
-      </PrimaryButton>
+      {state.fieldError ? <p className="text-sm text-[#c4513a]">{state.fieldError}</p> : null}
+      <LoginSubmitButton />
     </form>
+  );
+}
+
+function LoginSubmitButton() {
+  const { pending } = useFormStatus();
+  return (
+    <PrimaryButton type="submit" enabled={!pending}>
+      {pending ? '로그인 중' : '로그인'}
+    </PrimaryButton>
   );
 }

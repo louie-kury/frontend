@@ -16,7 +16,7 @@ export function EmergencyMap({
   lng,
   name,
   user,
-  onOpen,
+  onOpen = () => undefined,
   center,
   onPinMove,
   onPinCommit,
@@ -25,7 +25,7 @@ export function EmergencyMap({
   lng: number;
   name: string;
   user: MapPoint | null;
-  onOpen: () => void;
+  onOpen?: () => void;
   center?: MapPoint;
   onPinMove?: (point: MapPoint) => void;
   onPinCommit?: (point: MapPoint) => void;

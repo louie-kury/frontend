@@ -134,6 +134,7 @@ export const authOptions: NextAuthOptions = {
     },
     async session({ session, token }) {
       session.accessToken = token.accessToken ?? '';
+      session.springAccessToken = token.springAccessToken ?? '';
       session.expiresIn = token.expiresIn ?? EXPIRES_IN_SECONDS;
       session.user = {
         id: token.id ?? '',

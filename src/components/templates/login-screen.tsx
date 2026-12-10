@@ -14,7 +14,7 @@ export function LoginScreen() {
         <p className="flex-1 text-center text-sm leading-[22px] font-medium text-[#4e3b3d]">
           로그인
         </p>
-        <p className="text-[22px] leading-none font-bold text-[#4e3b3d]">ㅅㄷㅌ</p>
+        <p className="text-[22px] leading-none font-bold text-[#4e3b3d]">PawInTalk</p>
       </header>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pt-6 pb-6">
         <h1 className="text-[26px] leading-9 font-bold">

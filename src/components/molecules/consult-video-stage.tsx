@@ -31,6 +31,7 @@ const controlIconClass = 'size-[18px] text-white';
 
 export function ConsultVideoStage({
   petName,
+  vetName = matchedVet.name,
   elapsed,
   micOn,
   videoOn,
@@ -40,6 +41,7 @@ export function ConsultVideoStage({
   onFullscreen,
 }: {
   petName: string;
+  vetName?: string;
   elapsed: string;
   micOn: boolean;
   videoOn: boolean;
@@ -236,7 +238,7 @@ export function ConsultVideoStage({
       <div className="absolute top-2.5 left-2.5 z-10 flex flex-col items-start gap-1.5">
         <ConsultElapsed elapsed={elapsed} submit form={FORM_ID} />
         <p className="rounded-full bg-black/45 px-3 py-1 text-[12px] leading-4 font-medium text-white backdrop-blur-sm">
-          {matchedVet.name}
+          {vetName}
         </p>
       </div>
       <div

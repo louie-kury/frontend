@@ -1,12 +1,15 @@
 import Link from 'next/link';
 import { rematchConsult, stopConsultMatch } from '@/domains/consult/interface/actions';
 import { ConsultIcon } from '@/components/atoms/consult-icon';
+import { ConsultProgressButton } from '@/components/atoms/consult-progress-button';
 import { ConsultMatchFailedMark } from '@/components/atoms/consult-status-mark';
 import { ConsultScreen } from '@/components/templates/consult-screen';
-import { primarySplitClass, secondarySplitClass } from '@/components/ui/action-button';
 import { ScreenForm } from '@/components/ui/screen';
 import { Heading, Text } from '@/components/ui/type';
 import { readConsultDraft } from '@/domains/consult/application/consultService';
+
+const matchSecondarySplitClass =
+  'flex h-12 flex-1 items-center justify-center rounded-[13px] border border-[#e6d8d2] bg-white text-[15px] font-medium text-[#4e3b3d] shadow-none';
 
 export default async function ConsultMatchFailedPage() {
   const draft = await readConsultDraft();
@@ -34,10 +37,12 @@ export default async function ConsultMatchFailedPage() {
             </Text>
           </div>
           <div className="flex w-full gap-2">
-            <button type="submit" className={primarySplitClass}>
-              재매칭
-            </button>
-            <button type="submit" formAction={stopConsultMatch} className={secondarySplitClass}>
+            <ConsultProgressButton layout="split">재매칭</ConsultProgressButton>
+            <button
+              type="submit"
+              formAction={stopConsultMatch}
+              className={matchSecondarySplitClass}
+            >
               취소
             </button>
           </div>

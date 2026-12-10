@@ -1,5 +1,7 @@
+import { shareEmergencyLocation } from '@/domains/consult/application/shareEmergencyLocation';
 import {
   consultDrafts,
+  consultEmergency,
   consultMatching,
   consultPlaces,
   consultRecords,
@@ -10,6 +12,7 @@ import type {
   ConsultRequest,
   ConsultReservation,
   ConsultReview,
+  EmergencyLocationShare,
 } from '@/domains/consult/application/port';
 
 export function searchConsultPlaces(query: string) {
@@ -38,4 +41,8 @@ export function prepareConsultReview(input: ConsultReview) {
 
 export function prepareVisitReservation(input: ConsultReservation) {
   return consultRecords.saveReservation(input);
+}
+
+export function shareConsultEmergency(input: EmergencyLocationShare) {
+  return shareEmergencyLocation(consultEmergency, input);
 }

@@ -1,24 +1,19 @@
 'use client';
 
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
-import { parseConsultMessages, type ConsultDraft } from '@/domains/consult/domain/model';
+import type { ConsultChatView, ConsultLive } from '@/domains/consult/domain/chat';
+import { loadConsultChat, sendConsultChat } from '@/domains/consult/interface/chatActions';
+import { uploadMediaFile } from '@/domains/media/interface/actions';
 import { ConsultIcon } from '@/components/atoms/consult-icon';
 import { matchedVet } from '@/domains/consult/domain/catalog';
 
 const IMAGE_LIMIT = 10 * 1024 * 1024;
 const VIDEO_LIMIT = 30 * 1024 * 1024;
 
-type ChatMessage = {
-  key: string;
-  from: 'me' | 'vet';
-  time: string;
-  text?: string;
-  image?: string;
-  video?: string;
-};
+type LocalPreview = { url: string; kind: 'image' | 'video' };
 
-export function ConsultChatThread({ state }: { state: ConsultDraft }) {
+export function ConsultChatThread({ live }: { live: ConsultLive }) {
   const scroller = useRef<HTMLDivElement>(null);
   const urls = useRef<string[]>([]);
   const typingTimer = useRef<number | undefined>(undefined);
@@ -27,39 +22,74 @@ export function ConsultChatThread({ state }: { state: ConsultDraft }) {
     url: string;
     kind: 'image' | 'video';
     name: string;
+    file: File;
   } | null>(null);
-  const [media, setMedia] = useState<ChatMessage[]>([]);
-  const [notice, setNotice] = useState('');
+  const [messages, setMessages] = useState<ConsultChatView[]>(live.messages);
+  const [closed, setClosed] = useState(live.ended);
+  const [previews, setPreviews] = useState<Record<string, LocalPreview>>({});
+  const [notice, setNotice] = useState(live.error);
+  const [sending, setSending] = useState(false);
   const [selfTyping, setSelfTyping] = useState(false);
-  const [vetTyping, setVetTyping] = useState(false);
-  const [unreadKey, setUnreadKey] = useState<string | null>(null);
-  const previousCount = useRef(parseConsultMessages(state.extraMessages).length);
-  const previousSeq = useRef(state.seq);
-  const messages = [...storedMessages(state), ...media];
+
+  useEffect(() => {
+    if (live.ended) {
+      setClosed(true);
+    }
+  }, [live.ended]);
 
   useEffect(() => {
     const node = scroller.current;
     if (node) {
       node.scrollTop = node.scrollHeight;
     }
-  }, [messages.length, selfTyping, vetTyping, attachment]);
+  }, [messages.length, selfTyping, attachment]);
 
   useEffect(() => {
-    const count = parseConsultMessages(state.extraMessages).length;
-    if (count > previousCount.current) {
-      const latest = storedMessages(state)
-        .filter((message) => message.from === 'me')
-        .at(-1);
-      if (latest) {
-        markOutgoing(latest.key, setUnreadKey, setVetTyping);
+    if (!live.roomId) {
+      return;
+    }
+    let active = true;
+    const source = new EventSource(`/api/consult/rooms/${live.roomId}/events`);
+    source.onmessage = (event) => {
+      if (!active) {
+        return;
       }
-    }
-    previousCount.current = count;
-    if (state.seq !== previousSeq.current) {
-      setDraft('');
-      previousSeq.current = state.seq;
-    }
-  }, [state]);
+      const next = JSON.parse(event.data) as
+        ConsultChatView[] | { messages?: ConsultChatView[]; ended?: boolean };
+      if (Array.isArray(next)) {
+        setMessages(next);
+        return;
+      }
+      if (Array.isArray(next.messages)) {
+        setMessages(next.messages);
+      }
+      if (next.ended) {
+        setClosed(true);
+      }
+    };
+    source.addEventListener('denied', () => {
+      if (active) {
+        setNotice('상담 채팅을 불러오지 못했습니다.');
+      }
+    });
+    void loadConsultChat(live.roomId).then((loaded) => {
+      if (!active) {
+        return;
+      }
+      if (loaded.error) {
+        setNotice(loaded.error);
+        return;
+      }
+      setMessages(loaded.messages);
+      if (loaded.ended) {
+        setClosed(true);
+      }
+    });
+    return () => {
+      active = false;
+      source.close();
+    };
+  }, [live.roomId]);
 
   useEffect(() => {
     const owned = urls.current;
@@ -105,34 +135,63 @@ export function ConsultChatThread({ state }: { state: ConsultDraft }) {
     }
     const url = URL.createObjectURL(file);
     urls.current.push(url);
-    setAttachment({ url, kind, name: file.name });
+    setAttachment({ url, kind, name: file.name, file });
     setNotice('');
   }
 
-  function sendAttachment(event: MouseEvent<HTMLButtonElement>) {
-    if (!attachment) {
+  async function sendMessage(text = draft) {
+    const body = text.trim();
+    if (closed || sending || !live.roomId || (!body && !attachment)) {
       return;
     }
-    event.preventDefault();
-    const key = `media-${Date.now()}`;
-    setMedia((current) => [
-      ...current,
-      {
-        key,
-        from: 'me',
-        time: clockLabel(),
-        text: draft.trim() || undefined,
-        image: attachment.kind === 'image' ? attachment.url : undefined,
-        video: attachment.kind === 'video' ? attachment.url : undefined,
-      },
-    ]);
-    markOutgoing(key, setUnreadKey, setVetTyping);
+    setSending(true);
+    let mediaKind: 'image' | 'video' | undefined;
+    let mediaName: string | undefined;
+    let preview: LocalPreview | undefined;
+    if (attachment) {
+      const data = new FormData();
+      data.set('file', attachment.file);
+      data.set('usage', 'CONSULTATION_ATTACHMENT');
+      const uploaded = await uploadMediaFile(data);
+      if (!uploaded.ok) {
+        setNotice(uploaded.message);
+        setSending(false);
+        return;
+      }
+      mediaKind = attachment.kind;
+      mediaName = attachment.name;
+      preview = { url: attachment.url, kind: attachment.kind };
+    }
+    const saved = await sendConsultChat({
+      roomId: live.roomId,
+      text: body,
+      mediaKind,
+      mediaName,
+    });
+    setSending(false);
+    if (!saved.ok) {
+      setNotice(saved.message);
+      if (saved.message.includes('종료')) {
+        setClosed(true);
+      }
+      return;
+    }
+    const savedPreview = preview;
+    if (savedPreview) {
+      const latest = saved.messages.at(-1);
+      if (latest) {
+        setPreviews((current) => ({ ...current, [latest.id]: savedPreview }));
+      }
+    }
+    setMessages(saved.messages);
+    setNotice('');
     updateDraft('');
     setAttachment(null);
     setSelfTyping(false);
   }
 
-  const typing = vetTyping ? 'vet' : selfTyping && draft.trim() ? 'me' : '';
+  const vetName = live.vetName || matchedVet.name;
+  const typing = selfTyping && draft.trim() ? 'me' : '';
 
   return (
     <>
@@ -141,118 +200,105 @@ export function ConsultChatThread({ state }: { state: ConsultDraft }) {
           <p className="mx-auto mb-2 rounded-full bg-white px-3 py-1 text-[11px] leading-4 text-[#796a70]">
             오늘
           </p>
+          {messages.length === 0 ? (
+            <p className="mx-auto mb-2 text-xs leading-[18px] text-[#796a70]">
+              대화를 시작해 주세요.
+            </p>
+          ) : null}
           {messages.map((message, index) => (
             <ChatBubbleView
-              key={message.key}
+              key={message.id}
               message={message}
+              preview={previews[message.id]}
               continued={messages[index - 1]?.from === message.from}
               showTime={messages[index + 1]?.from !== message.from}
-              read={message.from !== 'me' || message.key !== unreadKey}
+              read={
+                message.from !== 'me' ||
+                messages.slice(index + 1).some((item) => item.from === 'vet')
+              }
+              vetName={vetName}
             />
           ))}
-          {typing ? <TypingBubble from={typing} /> : null}
+          {typing ? <TypingBubble from={typing} vetName={vetName} /> : null}
         </div>
       </div>
-      <div className="shrink-0 border-t border-[#e4d8d4] bg-[#faf6f2] px-3 pt-2 pb-4">
-        {attachment ? (
-          <div className="mb-2 flex items-center gap-2">
-            {attachment.kind === 'image' ? (
-              // The preview is a local file the browser has not uploaded.
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={attachment.url} alt="" className="h-14 w-14 rounded-xl object-cover" />
-            ) : (
-              <video src={attachment.url} muted className="h-14 w-14 rounded-xl object-cover" />
-            )}
-            <p className="min-w-0 flex-1 truncate text-xs leading-[18px] text-[#352c32]">
-              {attachment.name}
-            </p>
+      {closed ? (
+        <p className="shrink-0 border-t border-[#e4d8d4] px-5 pt-3 pb-4 text-xs leading-5 text-[#8d7266]">
+          상담이 종료되어 메시지를 보내거나 상담을 다시 시작할 수 없습니다.
+        </p>
+      ) : (
+        <div className="shrink-0 border-t border-[#e4d8d4] bg-[#faf6f2] px-3 pt-2 pb-4">
+          {attachment ? (
+            <div className="mb-2 flex items-center gap-2">
+              {attachment.kind === 'image' ? (
+                // The preview is a local file the browser has not uploaded.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={attachment.url} alt="" className="h-14 w-14 rounded-xl object-cover" />
+              ) : (
+                <video src={attachment.url} muted className="h-14 w-14 rounded-xl object-cover" />
+              )}
+              <p className="min-w-0 flex-1 truncate text-xs leading-[18px] text-[#352c32]">
+                {attachment.name}
+              </p>
+              <button
+                type="button"
+                aria-label="첨부 취소"
+                onClick={() => {
+                  URL.revokeObjectURL(attachment.url);
+                  setAttachment(null);
+                }}
+                className="text-xs leading-[18px] font-bold text-[#796a70]"
+              >
+                취소
+              </button>
+            </div>
+          ) : null}
+          {notice ? <p className="mb-2 text-xs leading-[18px] text-[#b14040]">{notice}</p> : null}
+          <div className="flex items-center gap-2">
+            <label className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white">
+              <ConsultIcon name="icon-plus.svg" alt="" />
+              <input
+                type="file"
+                accept="image/*,video/*"
+                aria-label="사진 또는 영상 첨부"
+                className="sr-only"
+                onChange={(event) => {
+                  chooseFile(event.target.files?.[0]);
+                  event.target.value = '';
+                }}
+              />
+            </label>
+            <input
+              name="draftMessage"
+              value={draft}
+              placeholder="메시지 입력"
+              aria-label="메시지 입력"
+              onChange={(event) => updateDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  void sendMessage(event.currentTarget.value);
+                }
+              }}
+              className="h-11 min-w-0 flex-1 rounded-full bg-white px-4 text-sm text-[#352c32] outline-none placeholder:text-[#796a70]"
+            />
             <button
               type="button"
-              aria-label="첨부 취소"
-              onClick={() => {
-                URL.revokeObjectURL(attachment.url);
-                setAttachment(null);
-              }}
-              className="text-xs leading-[18px] font-bold text-[#796a70]"
+              aria-label="메시지 보내기"
+              disabled={sending || (!draft.trim() && !attachment)}
+              onClick={() => void sendMessage()}
+              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white disabled:opacity-40"
             >
-              취소
+              <ConsultIcon name="icon-send.svg" alt="" />
             </button>
           </div>
-        ) : null}
-        {notice ? <p className="mb-2 text-xs leading-[18px] text-[#b14040]">{notice}</p> : null}
-        <div className="flex items-center gap-2">
-          <label className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white">
-            <ConsultIcon name="icon-plus.svg" alt="" />
-            <input
-              type="file"
-              accept="image/*,video/*"
-              aria-label="사진 또는 영상 첨부"
-              className="sr-only"
-              onChange={(event) => {
-                chooseFile(event.target.files?.[0]);
-                event.target.value = '';
-              }}
-            />
-          </label>
-          <input
-            name="draftMessage"
-            value={draft}
-            placeholder="메시지 입력"
-            aria-label="메시지 입력"
-            onChange={(event) => updateDraft(event.target.value)}
-            className="h-11 min-w-0 flex-1 rounded-full bg-white px-4 text-sm text-[#352c32] outline-none placeholder:text-[#796a70]"
-          />
-          <button
-            type="submit"
-            name="intent"
-            value="send"
-            aria-label="메시지 보내기"
-            disabled={!draft.trim() && !attachment}
-            onClick={sendAttachment}
-            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white disabled:opacity-40"
-          >
-            <ConsultIcon name="icon-send.svg" alt="" />
-          </button>
         </div>
-      </div>
+      )}
     </>
   );
 }
 
-function storedMessages(state: ConsultDraft): ChatMessage[] {
-  return [
-    { key: 'seed-photo', from: 'me', time: '오전 11:11', image: '/consult/chat-photo.png' },
-    { key: 'seed-text', from: 'me', time: '오전 11:11', text: '상태 사진보냅니다.' },
-    { key: 'seed-reply', from: 'vet', time: '오전 11:12', text: '감사합니다.' },
-    ...parseConsultMessages(state.extraMessages).map((message, index) => ({
-      key: `saved-${index}-${message.time}`,
-      from: message.from,
-      time: message.time,
-      text: message.text,
-    })),
-  ];
-}
-
-function markOutgoing(
-  key: string,
-  setUnreadKey: (value: string) => void,
-  setVetTyping: (value: boolean) => void,
-) {
-  setUnreadKey(key);
-  setVetTyping(true);
-  window.setTimeout(() => {
-    setVetTyping(false);
-    setUnreadKey('');
-  }, 1400);
-}
-
-function clockLabel() {
-  return new Intl.DateTimeFormat('ko-KR', { hour: 'numeric', minute: '2-digit' }).format(
-    new Date(),
-  );
-}
-
-function TypingBubble({ from }: { from: 'me' | 'vet' }) {
+function TypingBubble({ from, vetName }: { from: 'me' | 'vet'; vetName: string }) {
   const mine = from === 'me';
   return (
     <div className={`mt-2 flex items-end gap-1.5 ${mine ? 'justify-end' : ''}`} aria-live="polite">
@@ -273,7 +319,7 @@ function TypingBubble({ from }: { from: 'me' | 'vet' }) {
         }`}
       >
         <TypingDots />
-        <span>{mine ? '작성 중' : `${matchedVet.name} 작성 중`}</span>
+        <span>{mine ? '작성 중' : `${vetName} 작성 중`}</span>
       </p>
     </div>
   );
@@ -295,14 +341,18 @@ function TypingDots() {
 
 function ChatBubbleView({
   message,
+  preview,
   continued,
   showTime,
   read,
+  vetName,
 }: {
-  message: ChatMessage;
+  message: ConsultChatView;
+  preview?: LocalPreview;
   continued: boolean;
   showTime: boolean;
   read: boolean;
+  vetName: string;
 }) {
   const mine = message.from === 'me';
   const time = showTime ? (
@@ -335,22 +385,27 @@ function ChatBubbleView({
       ) : null}
       <div className={`flex max-w-[74%] flex-col ${mine ? 'items-end' : 'items-start'}`}>
         {mine || continued ? null : (
-          <span className="mb-1 text-[11px] leading-4 text-[#796a70]">{matchedVet.name}</span>
+          <span className="mb-1 text-[11px] leading-4 text-[#796a70]">{vetName}</span>
         )}
-        {message.image ? <ChatImage src={message.image} /> : null}
-        {message.video ? (
+        {preview?.kind === 'image' ? <ChatImage src={preview.url} /> : null}
+        {preview?.kind === 'video' ? (
           <video
-            src={message.video}
+            src={preview.url}
             controls
             playsInline
             aria-label="보낸 영상"
             className="max-h-40 w-[168px] rounded-[18px] bg-[#1c1416]"
           />
         ) : null}
+        {message.mediaName && !preview ? (
+          <p className="rounded-[18px] bg-white px-3.5 py-2 text-xs leading-[18px] text-[#352c32]">
+            {message.mediaKind === 'video' ? '영상' : '사진'} · {message.mediaName}
+          </p>
+        ) : null}
         {message.text ? (
           <p
             className={`px-3.5 py-2 text-sm leading-[22px] break-words ${
-              message.image || message.video ? 'mt-1' : ''
+              preview || message.mediaName ? 'mt-1' : ''
             } ${
               mine
                 ? 'rounded-[18px] rounded-br-md bg-[#77565e] text-white'

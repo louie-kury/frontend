@@ -17,6 +17,7 @@ function readIntent(formData: FormData): SignupIntent {
     intent === 'verify-email' ||
     intent === 'reset-email' ||
     intent === 'finish' ||
+    intent === 'set-address' ||
     intent === 'skip-pet'
   ) {
     return intent;

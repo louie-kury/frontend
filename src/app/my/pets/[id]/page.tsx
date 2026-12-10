@@ -1,0 +1,45 @@
+import { Suspense } from 'react';
+import { notFound } from 'next/navigation';
+import { MyGate } from '@/components/molecules/my-gate';
+import { MyPetForm } from '@/components/organisms/my-pet-form';
+import { loadMyPetPage } from '@/domains/my/interface/actions';
+
+export default function EditPetPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ error?: string }>;
+}) {
+  return (
+    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+      <EditPetLoader params={params} searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function EditPetLoader({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  const loaded = await loadMyPetPage(id);
+  if (!loaded.ok) {
+    return (
+      <MyGate>
+        <p className="px-4 py-16 text-center text-sm text-[#8d7266]">{loaded.message}</p>
+      </MyGate>
+    );
+  }
+  if (!loaded.pet) {
+    notFound();
+  }
+  return (
+    <MyGate>
+      <MyPetForm pet={loaded.pet} error={query.error} />
+    </MyGate>
+  );
+}

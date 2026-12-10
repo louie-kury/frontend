@@ -14,6 +14,7 @@ import {
   passwordSchema,
   phoneSchema,
   signupEmailAddress,
+  signupAddressSchema,
   termsSchema,
   type SignupStep,
 } from '@/schema/signupSchema';
@@ -38,6 +39,7 @@ function readIntent(formData: FormData): SignupIntent {
     intent === 'verify-email' ||
     intent === 'reset-email' ||
     intent === 'finish' ||
+    intent === 'set-address' ||
     intent === 'skip-pet'
   ) {
     return intent;
@@ -152,10 +154,8 @@ function validateStep(state: SignupFormState) {
     return '';
   }
   if (state.step === 'zip') {
-    if (!state.zip.trim() || !state.address.trim()) {
-      return '주소를 찾아 주세요.';
-    }
-    return '';
+    const parsed = signupAddressSchema.safeParse({ zip: state.zip, address: state.address });
+    return parsed.success ? '' : issue(parsed.error);
   }
   if (state.step === 'petName' && !state.petName.trim()) {
     return '반려동물 이름을 입력해 주세요.';
@@ -191,6 +191,20 @@ export async function submitSignup(
       ...current,
       step: signupNeighbor(current.step, current.social, 'back'),
       fieldError: '',
+    };
+  }
+  if (intent === 'set-address') {
+    const parsed = signupAddressSchema.safeParse({ zip: current.zip, address: current.address });
+    if (!parsed.success) {
+      return fail({ ...current, step: 'zip' }, issue(parsed.error));
+    }
+    return {
+      ...current,
+      step: 'zip',
+      zip: parsed.data.zip,
+      address: parsed.data.address,
+      fieldError: '',
+      formError: '',
     };
   }
   if (intent === 'reset-email') {

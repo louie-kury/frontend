@@ -6,6 +6,7 @@ import { ConsultLocationBody } from '@/components/organisms/consult-location-bod
 import { ConsultScreen } from '@/components/templates/consult-screen';
 import { ScreenForm } from '@/components/ui/screen';
 import { reverseGeocode } from '@/domains/consult/infrastructure/geo/reverseGeocode';
+import { consultPointSchema } from '@/schema/consultSchema';
 
 export default function ConsultLocationPage({
   searchParams,
@@ -54,13 +55,6 @@ async function ConsultLocationLoader({
 }
 
 function readPoint(latText: string | undefined, lngText: string | undefined) {
-  const lat = Number(latText);
-  const lng = Number(lngText);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-    return null;
-  }
-  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) {
-    return null;
-  }
-  return { lat, lng };
+  const parsed = consultPointSchema.safeParse({ lat: latText ?? '', lng: lngText ?? '' });
+  return parsed.success ? parsed.data : null;
 }
