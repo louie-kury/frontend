@@ -33,7 +33,7 @@ export async function uploadMedia(registry: MediaRegistryPort, input: MediaUploa
     const sent = await fetch(opened.uploadUrl, {
       method: opened.method || 'PUT',
       headers: opened.headers,
-      body: input.body,
+      body: new Blob([copyBytes(input.body)]),
     }).catch(() => null);
     if (!sent?.ok) {
       return { ok: false as const, message: 'S3에 파일을 올리지 못했습니다.' };
@@ -53,6 +53,12 @@ export async function uploadMedia(registry: MediaRegistryPort, input: MediaUploa
     await new Promise((resolve) => setTimeout(resolve, 400 * (attempt + 1)));
   }
   return { ok: false as const, message: '미디어 서버가 올린 파일을 아직 확인하지 못했습니다.' };
+}
+
+function copyBytes(bytes: Uint8Array) {
+  const copy = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(copy).set(bytes);
+  return copy;
 }
 
 function fileName(filename: string, mime: string) {

@@ -116,7 +116,9 @@ export const myMenuGroups = [
   },
 ] as const;
 
-export const myMenus = myMenuGroups.flatMap((group) => group.items);
+export const myMenus = myMenuGroups.flatMap(
+  (group): readonly { href: string; label: string }[] => group.items,
+);
 
 export const pointCharges = [
   { id: 'p10', points: '10,000 포인트', price: '￦ 1,000' },
@@ -530,7 +532,9 @@ export const settingsGroups = [
   },
 ] as const;
 
-export const settingsItems = settingsGroups.flatMap((group) => group.items);
+export const settingsItems = settingsGroups.flatMap(
+  (group): readonly { href: string; label: string }[] => group.items,
+);
 
 export const notificationItems = [
   {
