@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import { criteriaOptions, departments, symptomOptions } from '@/domains/consult/domain/catalog';
 
+const consultPetIdSchema = z.string().trim().min(1, '반려동물을 선택해 주세요.').max(64);
+
 const consultStartSchema = z.object({
-  petId: z.enum(['choco', 'dubu', 'nabi']),
+  petId: consultPetIdSchema,
   urgency: z.literal('normal'),
   department: z.string().min(1, '진료과목을 선택해 주세요.'),
   criteria: z.string().min(1, '추천 기준을 선택해 주세요.'),
@@ -28,9 +30,7 @@ const consultReserveSchema = z.object({
   address: z.string().min(1),
 });
 
-const consultPetSchema = z.enum(['choco', 'dubu', 'nabi'], {
-  error: '반려동물을 선택해 주세요.',
-});
+const consultPetSchema = consultPetIdSchema;
 
 const consultUrgencySchema = z.enum(['normal', 'emergency'], {
   error: '상담 유형을 선택해 주세요.',

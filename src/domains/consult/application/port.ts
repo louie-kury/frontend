@@ -3,22 +3,30 @@ import type { ConsultPlace } from '@/domains/consult/domain/catalog';
 
 export type ConsultRequest = {
   petId: string;
+  petName?: string;
   urgency: string;
   department: string;
   criteria: string;
   symptoms: string;
   method: string;
   addressLine: string;
+  requestUuid?: string;
+  userLat?: number | null;
+  userLng?: number | null;
 };
 
 export type ConsultMatchResult = {
-  status: 'matched' | 'failed';
+  status: 'waiting' | 'matched' | 'failed';
   requestUuid: string;
   message: string;
+  vetName?: string;
+  hospitalName?: string;
 };
 
 export type ConsultMatchPort = {
   requestMatch(input: ConsultRequest): Promise<ConsultMatchResult>;
+  readMatch(requestUuid: string): Promise<ConsultMatchResult | null>;
+  cancelMatch(requestUuid: string): Promise<void>;
 };
 
 export type ConsultPlacePort = {

@@ -1,7 +1,7 @@
 export type PetId = 'choco' | 'dubu' | 'nabi';
 
 export type PetTheme = {
-  id: PetId;
+  id: string;
   name: string;
   meta: string;
   detail: string;

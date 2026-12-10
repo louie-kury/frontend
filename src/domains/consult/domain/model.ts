@@ -1,7 +1,7 @@
-import type { PetId } from '@/components/home/home-data';
 import type { ConsultMethod } from '@/domains/consult/domain/catalog';
 
-export type ConsultOverlay = '' | 'end' | 'extend' | 'review' | 'reserve' | 'reserved';
+export type ConsultOverlay =
+  '' | 'end' | 'extend' | 'review' | 'reserve' | 'reserved' | 'report' | 'blocked' | 'reported';
 
 export type ConsultUrgency = 'normal' | 'emergency';
 
@@ -14,7 +14,8 @@ export type ConsultChatLine = {
 };
 
 export type ConsultDraft = {
-  petId: PetId;
+  petId: string;
+  petName: string;
   urgency: ConsultUrgency;
   department: string;
   criteria: string;
@@ -31,6 +32,8 @@ export type ConsultDraft = {
   extraMessages: string;
   rating: number;
   review: string;
+  userLat: number | null;
+  userLng: number | null;
   overlay: ConsultOverlay;
   fieldError: string;
   seq: number;
@@ -44,8 +47,6 @@ export type ConsultShareStatus = '' | 'sent' | 'blocked';
 export type ConsultPrepState = ConsultDraft & {
   locationStatus: ConsultLocationStatus;
   distanceLabel: string;
-  userLat: number | null;
-  userLng: number | null;
   shareStatus: ConsultShareStatus;
 };
 
@@ -54,14 +55,13 @@ export function consultPrepView(draft: ConsultDraft): ConsultPrepState {
     ...draft,
     locationStatus: '',
     distanceLabel: '',
-    userLat: null,
-    userLng: null,
     shareStatus: '',
   };
 }
 
 export const initialConsultDraft: ConsultDraft = {
-  petId: 'choco',
+  petId: '',
+  petName: '',
   urgency: 'normal',
   department: '',
   criteria: '',
@@ -78,6 +78,8 @@ export const initialConsultDraft: ConsultDraft = {
   extraMessages: '[]',
   rating: 0,
   review: '',
+  userLat: null,
+  userLng: null,
   overlay: '',
   fieldError: '',
   seq: 0,

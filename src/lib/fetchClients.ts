@@ -73,6 +73,9 @@ function toSpringBody<T>(value: unknown, status: number): SpringResult<T> | null
   if (!envelope || !('data' in body || 'code' in body || 'status' in body || 'success' in body)) {
     return null;
   }
+  if (typeof body.code === 'string' && body.code !== 'SUCCESS' && body.code !== 'OK') {
+    return { success: false, code: body.code, message, data };
+  }
   if (typeof body.success === 'boolean') {
     return {
       success: body.success,

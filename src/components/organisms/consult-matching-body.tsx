@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { stopConsultMatch } from '@/domains/consult/interface/actions';
 import { ConsultIcon } from '@/components/atoms/consult-icon';
 import { ConsultProgressButton } from '@/components/atoms/consult-progress-button';
@@ -16,18 +17,56 @@ const matchSecondaryClass =
 const matchSecondarySplitClass =
   'flex h-12 flex-1 items-center justify-center rounded-[13px] border border-[#e6d8d2] bg-white text-[15px] font-medium text-[#4e3b3d] shadow-none';
 
-export function ConsultMatchingBody({ name, meta }: { name: string; meta: string }) {
+export function ConsultMatchingBody({
+  status,
+  requestUuid,
+  name,
+  meta,
+  message = '',
+}: {
+  status: 'waiting' | 'matched' | 'failed' | 'invalid';
+  requestUuid: string;
+  name: string;
+  meta: string;
+  message?: string;
+}) {
+  const router = useRouter();
   const [stopOpen, setStopOpen] = useState(false);
+  const [detail, setDetail] = useState(message);
+  const [outcome, setOutcome] = useState(status);
+  const failed = outcome === 'failed';
 
   useEffect(() => {
-    if (stopOpen) {
+    if (status === 'invalid') {
+      router.replace('/consult');
       return;
     }
-    const timer = window.setTimeout(() => {
-      document.getElementById('consult-match-wait')?.click();
-    }, 1400);
-    return () => window.clearTimeout(timer);
-  }, [stopOpen]);
+    if (status === 'matched') {
+      router.replace('/consult/session');
+      return;
+    }
+    if (!requestUuid || status === 'failed') return;
+    const source = new EventSource(
+      `/api/matching/requests/${encodeURIComponent(requestUuid)}/wait`,
+    );
+    source.onmessage = (event) => {
+      try {
+        const body = JSON.parse(event.data) as { status?: string; message?: string };
+        if (typeof body.message === 'string') setDetail(body.message);
+        if (body.status === 'matched') {
+          source.close();
+          router.push('/consult/session');
+        }
+        if (body.status === 'failed') {
+          source.close();
+          setOutcome('failed');
+        }
+      } catch {
+        source.close();
+      }
+    };
+    return () => source.close();
+  }, [requestUuid, router, status]);
 
   return (
     <ConsultScreen
@@ -44,12 +83,16 @@ export function ConsultMatchingBody({ name, meta }: { name: string; meta: string
       }
     >
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-5">
-        <button id="consult-match-wait" type="submit" className="sr-only">
-          매칭 결과 확인
-        </button>
         <Section as="div" tone="panel" className="flex w-full flex-col items-center px-6 py-8">
           <ConsultMatchingMark />
-          <Heading className="mt-5 text-center">상담할 수의사를 매칭중입니다.</Heading>
+          <Heading className="mt-5 text-center">
+            {failed ? '수의사 매칭에 실패했습니다.' : '상담할 수의사를 매칭중입니다.'}
+          </Heading>
+          {detail ? (
+            <Text size="caption" tone="muted" className="mt-2 text-center">
+              {detail}
+            </Text>
+          ) : null}
           <Section as="div" tone="cream" className="mt-4 w-full px-3 py-3 text-center">
             <Text as="span" size="caption" className="block">
               {name}

@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { type MyPet } from '@/domains/my/domain/catalog';
 import { deleteMyPets } from '@/domains/my/interface/actions';
 import { MyConfirm } from '@/components/molecules/my-confirm';
-import { myCardClass } from '@/components/atoms/my-field';
+import { PetIcon } from '@/components/atoms/pet-icon';
 import { MyScreen } from '@/components/templates/my-screen';
 import { Text } from '@/components/ui/type';
 
@@ -74,16 +74,24 @@ export function MyPetList({
         </Text>
       ) : null}
       {visible.length === 0 && !error ? (
-        <Text tone="muted" className="py-6 text-center">
-          등록된 반려동물이 없습니다.
-        </Text>
+        <div className="flex flex-col items-center rounded-[22px] bg-white px-5 py-10 text-center shadow-[0_2px_8px_-4px_rgba(78,59,61,0.18)]">
+          <span className="flex size-16 items-center justify-center rounded-full bg-[#f3ebe7]">
+            <PetIcon name="paw" className="size-8" />
+          </span>
+          <Text weight="bold" className="mt-4">
+            등록된 반려동물이 없습니다.
+          </Text>
+          <Text size="caption" tone="muted" className="mt-1">
+            아래 추가로 첫 아이를 등록해 주세요.
+          </Text>
+        </div>
       ) : null}
       {visible.length > 0 ? (
-        <div className={myCardClass}>
+        <ul className="flex flex-col gap-3">
           {visible.map((pet) => (
-            <div
+            <li
               key={pet.id}
-              className="flex items-center gap-3 border-b border-[#f3ebe7] p-3 last:border-b-0"
+              className="flex items-center gap-3 rounded-[22px] bg-white p-3 shadow-[0_2px_8px_-4px_rgba(78,59,61,0.18)]"
             >
               {selecting ? (
                 <input
@@ -91,26 +99,29 @@ export function MyPetList({
                   checked={picked.includes(pet.id)}
                   onChange={() => toggle(pet.id)}
                   aria-label={`${pet.name} 선택`}
+                  className="size-5 accent-[#4e3b3d]"
                 />
               ) : null}
-              <span className="size-14 overflow-hidden rounded-2xl bg-[#efe4dc]">
+              <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#f3ebe7]">
                 {pet.photo ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={pet.photo} alt="" className="size-14 object-cover" />
-                ) : null}
+                  <img src={pet.photo} alt="" className="size-16 object-cover" />
+                ) : (
+                  <PetIcon name="paw" className="size-7" />
+                )}
               </span>
               <Link href={`/my/pets/${pet.id}`} className="min-w-0 flex-1">
                 <Text weight="bold">{pet.name}</Text>
-                <Text size="caption" tone="muted">
-                  {pet.species} · {pet.breed}
+                <Text size="caption" tone="muted" className="mt-0.5">
+                  {[pet.species, pet.breed].filter(Boolean).join(' · ')}
                 </Text>
                 <Text size="caption" tone="muted">
                   {[pet.gender, pet.age, pet.neutered, pet.weight].filter(Boolean).join(' · ')}
                 </Text>
               </Link>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       ) : null}
       {selecting && picked.length > 0 ? (
         <button

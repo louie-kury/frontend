@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { AuthIcon } from '@/components/auth/auth-icon';
 import { GoogleLoginButton } from '@/components/molecules/google-login-button';
 import { KakaoLoginButton } from '@/components/molecules/kakao-login-button';
+import { SessionReplacedNotice } from '@/components/auth/session-replaced-notice';
 import { LoginForm } from '@/components/organisms/login-form';
 
 export function LoginScreen() {
@@ -23,6 +24,7 @@ export function LoginScreen() {
           반가워요
         </h1>
         <p className="mt-2 text-sm text-[#8d7266]">아이디와 비밀번호로 로그인해요.</p>
+        <SessionReplacedNotice />
         <LoginForm />
         <div className="my-6 flex items-center gap-3 text-xs text-[#8d7266]">
           <span className="h-px flex-1 bg-[#e6d8d2]" />

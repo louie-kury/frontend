@@ -92,6 +92,8 @@ export function ConsultLocationBody({
         {ready && pin ? (
           <>
             <input type="hidden" name="addressLine" value={line} />
+            <input type="hidden" name="lat" value={pin ? String(pin.lat) : ''} />
+            <input type="hidden" name="lng" value={pin ? String(pin.lng) : ''} />
             <ConsultSubmitButton
               intent="save-location"
               disabled={moving}

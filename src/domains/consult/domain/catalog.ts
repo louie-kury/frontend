@@ -50,7 +50,11 @@ export const matchedVet = {
   photo: '/consult/video-scene.png',
 };
 
-export function consultPet(id: string) {
-  const pet = pets.find((item) => item.id === (id as PetId)) ?? pets[0];
-  return { id: pet.id, name: pet.name, meta: pet.meta };
+export function consultPet(id: string, name?: string) {
+  const pet = pets.find((item) => item.id === (id as PetId));
+  if (pet) {
+    return { id: pet.id, name: pet.name, meta: pet.meta };
+  }
+  const label = name?.trim() || '반려동물';
+  return { id, name: label, meta: label };
 }
