@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useActionState, useState } from 'react';
 import Link from 'next/link';
 import { ConsultSubmitButton } from '@/components/atoms/consult-submit-button';
 import {
@@ -8,11 +8,14 @@ import {
   FullEmergencyMap,
   type MapPoint,
 } from '@/components/molecules/emergency-map';
-import { lookupConsultPlace } from '@/domains/consult/interface/actions';
+import { previewConsultLocation } from '@/domains/consult/interface/actions';
+import type { ConsultLocationStatus } from '@/domains/consult/domain/model';
 import { primaryActionClass } from '@/components/ui/action-button';
 import { Section } from '@/components/ui/section';
 import { ScreenFooter, ScreenScroll } from '@/components/ui/screen';
 import { Heading, Text } from '@/components/ui/type';
+
+const initialPreview = { fieldError: '', locationStatus: '' as ConsultLocationStatus };
 
 export function ConsultLocationBody({
   line,
@@ -29,37 +32,22 @@ export function ConsultLocationBody({
   const [pin, setPin] = useState<MapPoint | null>(
     lat === null || lng === null ? null : { lat, lng },
   );
-  const [origin, setOrigin] = useState<MapPoint | null>(
-    lat === null || lng === null ? null : { lat, lng },
-  );
-  const [place, setPlace] = useState({ line, parcel });
-  const [looking, setLooking] = useState(false);
   const [tracked, setTracked] = useState(`${lat},${lng}`);
-  const request = useRef(0);
+  const [preview, movePin, moving] = useActionState(previewConsultLocation, initialPreview);
   const pointKey = `${lat},${lng}`;
   if (pointKey !== tracked) {
     setTracked(pointKey);
     setPin(lat === null || lng === null ? null : { lat, lng });
-    setOrigin(lat === null || lng === null ? null : { lat, lng });
-    setPlace({ line, parcel });
   }
-  const ready = place.line !== '' && pin !== null && origin !== null;
+  const origin = lat === null || lng === null ? null : { lat, lng };
+  const ready = line !== '' && pin !== null && origin !== null;
 
-  async function commitPin(next: MapPoint) {
+  function commitPin(next: MapPoint) {
     setPin(next);
-    const id = request.current + 1;
-    request.current = id;
-    setLooking(true);
-    const resolved = await lookupConsultPlace(next.lat, next.lng);
-    if (request.current !== id) {
-      return;
-    }
-    setPlace(
-      resolved.line
-        ? resolved
-        : { line: `${next.lat.toFixed(5)}, ${next.lng.toFixed(5)}`, parcel: '' },
-    );
-    setLooking(false);
+    const data = new FormData();
+    data.set('lat', String(next.lat));
+    data.set('lng', String(next.lng));
+    movePin(data);
   }
 
   return (
@@ -76,7 +64,7 @@ export function ConsultLocationBody({
               user={null}
               onOpen={() => setMapOpen(true)}
               onPinMove={setPin}
-              onPinCommit={(next) => void commitPin(next)}
+              onPinCommit={commitPin}
             />
           </div>
         ) : (
@@ -86,10 +74,15 @@ export function ConsultLocationBody({
         )}
         {ready ? (
           <Section as="div" tone="card" className="p-4">
-            <Text weight="medium">{looking ? '주소를 확인하고 있어요' : place.line}</Text>
-            {!looking && place.parcel ? (
+            <Text weight="medium">{moving ? '주소를 확인하고 있어요' : line}</Text>
+            {!moving && parcel ? (
               <Text tone="muted" className="mt-2">
-                {place.parcel}
+                {parcel}
+              </Text>
+            ) : null}
+            {preview.fieldError ? (
+              <Text tone="danger" className="mt-2">
+                {preview.fieldError}
               </Text>
             ) : null}
           </Section>
@@ -98,10 +91,10 @@ export function ConsultLocationBody({
       <ScreenFooter className="pt-3">
         {ready && pin ? (
           <>
-            <input type="hidden" name="addressLine" value={place.line} />
+            <input type="hidden" name="addressLine" value={line} />
             <ConsultSubmitButton
               intent="save-location"
-              disabled={looking}
+              disabled={moving}
               className={primaryActionClass}
             >
               이 위치로 주소 등록
@@ -122,7 +115,7 @@ export function ConsultLocationBody({
           user={null}
           onClose={() => setMapOpen(false)}
           onPinMove={setPin}
-          onPinCommit={(next) => void commitPin(next)}
+          onPinCommit={commitPin}
         />
       ) : null}
     </>

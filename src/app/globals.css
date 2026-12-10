@@ -10,6 +10,15 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-noto), 'Noto Sans KR', sans-serif;
   --font-mono: var(--font-geist-mono);
+  --color-paper: #faf6f2;
+  --color-ink: #4e3b3d;
+  --color-mute: #8d7266;
+  --color-line: #e6d8d2;
+  --color-sand: #f7e7db;
+  --color-peach: #f6d1ab;
+  --color-alert: #c4513a;
+  --color-shell: #efe4dc;
+  --color-accent: #e6d8d2;
 }
 
 html,
@@ -179,4 +188,36 @@ body {
   background: #faf6f2;
   color: #4e3b3d;
   font-family: var(--font-noto), 'Noto Sans KR', sans-serif;
+}
+
+.board-editor {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  color: #4e3b3d;
+}
+
+.board-editor p {
+  margin: 0;
+}
+
+.board-editor ul,
+.board-editor ol {
+  margin: 0.25rem 0;
+  padding-left: 1.25rem;
+}
+
+.board-editor ul {
+  list-style: disc;
+}
+
+.board-editor ol {
+  list-style: decimal;
+}
+
+.board-editor p.is-editor-empty:first-child::before {
+  float: left;
+  height: 0;
+  color: #8d7266;
+  content: attr(data-placeholder);
+  pointer-events: none;
 }

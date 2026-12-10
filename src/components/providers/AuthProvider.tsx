@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useState, useSyncExternalStore } from 'react';
 
 export type AuthViewer = {
   name: string;
@@ -8,11 +8,23 @@ export type AuthViewer = {
   profileImageUrl: string;
 };
 
+const PHOTO_KEY = 'louie-profile-photo';
+
+function readStoredPhoto() {
+  return window.sessionStorage.getItem(PHOTO_KEY) ?? '';
+}
+
+function subscribeStoredPhoto(onChange: () => void) {
+  window.addEventListener('storage', onChange);
+  return () => window.removeEventListener('storage', onChange);
+}
+
 type AuthContextValue = {
   accessToken: string | null;
   isLoggedIn: boolean;
   user: AuthViewer | null;
   clearSession: () => void;
+  setProfileImage: (url: string) => void;
 };
 
 const AuthContext = createContext<AuthContextValue>({
@@ -20,6 +32,7 @@ const AuthContext = createContext<AuthContextValue>({
   isLoggedIn: false,
   user: null,
   clearSession: () => {},
+  setProfileImage: () => {},
 });
 
 export function AuthProvider({
@@ -32,13 +45,26 @@ export function AuthProvider({
   children: React.ReactNode;
 }) {
   const [hiddenToken, setHiddenToken] = useState<string | null>(null);
+  const [photoOverride, setPhotoOverride] = useState<string | null>(null);
+  const storedPhoto = useSyncExternalStore(subscribeStoredPhoto, readStoredPhoto, () => '');
   const signedOut = hiddenToken !== null && hiddenToken === accessToken;
   const activeToken = signedOut ? null : accessToken;
+
+  function setProfileImage(url: string) {
+    setPhotoOverride(url);
+    window.sessionStorage.setItem(PHOTO_KEY, url);
+  }
+
+  const viewer =
+    signedOut || !user
+      ? null
+      : { ...user, profileImageUrl: photoOverride ?? (storedPhoto || user.profileImageUrl) };
   const value = {
     accessToken: activeToken,
     isLoggedIn: Boolean(activeToken),
-    user: signedOut ? null : user,
+    user: viewer,
     clearSession: () => setHiddenToken(accessToken),
+    setProfileImage,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

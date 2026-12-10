@@ -11,6 +11,7 @@ export function ConsultSubmitButton({
   disabled = false,
   label,
   pressed = false,
+  onClick,
 }: {
   intent: string;
   children: React.ReactNode;
@@ -19,6 +20,7 @@ export function ConsultSubmitButton({
   disabled?: boolean;
   label?: string;
   pressed?: boolean;
+  onClick?: () => void;
 }) {
   const status = useFormStatus();
   const pendingState = useConsultPending();
@@ -37,6 +39,7 @@ export function ConsultSubmitButton({
       aria-pressed={pressed}
       aria-label={label}
       className={className}
+      onClick={onClick}
     >
       {pending ? pendingLabel : children}
     </button>

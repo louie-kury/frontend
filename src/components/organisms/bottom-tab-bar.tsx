@@ -11,12 +11,21 @@ const tabHref: Record<(typeof tabs)[number]['id'], string | undefined> = {
   home: '/',
   consult: '/consult',
   record: undefined,
-  my: undefined,
+  community: '/community',
+  my: '/my',
 };
 
 export function BottomTabBar() {
   const pathname = usePathname();
-  const selectedId = pathname.startsWith('/consult') ? 'consult' : 'home';
+  const selectedId = pathname.startsWith('/consult')
+    ? 'consult'
+    : pathname.startsWith('/my')
+      ? 'my'
+      : pathname.startsWith('/community')
+        ? 'community'
+        : pathname.startsWith('/notices') || pathname.startsWith('/find')
+          ? undefined
+          : 'home';
   const [minimized, setMinimized] = useState(false);
   const minimizedRef = useRef(false);
   const timer = useRef(0);

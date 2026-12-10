@@ -6,23 +6,25 @@ import { Heading, type UiTone } from '@/components/ui/type';
 export function ConsultNav({
   title,
   back,
+  action,
   className = '',
   titleTone = 'ink',
 }: {
   title: string;
   back: ReactNode;
+  action?: ReactNode;
   className?: string;
   titleTone?: UiTone;
 }) {
   return (
     <header
-      className={`grid h-14 shrink-0 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center px-4 transition-colors duration-300 ${className}`}
+      className={`grid h-14 shrink-0 items-center px-4 transition-colors duration-300 ${action ? 'grid-cols-[2.75rem_minmax(0,1fr)_auto]' : 'grid-cols-[2.75rem_minmax(0,1fr)_2.75rem]'} ${className}`}
     >
       <div className="flex items-center justify-center">{back}</div>
       <Heading as="h1" tone={titleTone}>
         {title}
       </Heading>
-      <UserProfileButton />
+      {action ?? <UserProfileButton />}
     </header>
   );
 }

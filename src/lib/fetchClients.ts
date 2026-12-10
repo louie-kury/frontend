@@ -61,16 +61,30 @@ function isFormData(value: unknown): value is FormData {
 }
 
 function toSpringBody<T>(value: unknown, status: number): SpringResult<T> | null {
-  if (!value || typeof value !== 'object') {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return null;
   }
   const body = value as Record<string, unknown>;
   const message = typeof body.message === 'string' ? body.message : '';
   const data = (body.data ?? null) as T | null;
+  const envelope = Object.keys(body).every((key) =>
+    ['data', 'message', 'status', 'code', 'success'].includes(key),
+  );
+  if (!envelope || !('data' in body || 'code' in body || 'status' in body || 'success' in body)) {
+    return null;
+  }
   if (typeof body.success === 'boolean') {
     return {
       success: body.success,
       code: typeof body.code === 'number' || typeof body.code === 'string' ? body.code : status,
+      message,
+      data,
+    };
+  }
+  if (typeof body.status === 'number') {
+    return {
+      success: body.status >= 200 && body.status < 300,
+      code: body.status,
       message,
       data,
     };
@@ -85,11 +99,14 @@ function toSpringBody<T>(value: unknown, status: number): SpringResult<T> | null
   }
   if (typeof body.code === 'string') {
     return {
-      success: body.code === 'SUCCESS',
+      success: body.code === 'SUCCESS' || body.code === 'OK',
       code: body.code,
       message,
       data,
     };
+  }
+  if ('data' in body) {
+    return { success: status >= 200 && status < 300, code: status, message, data };
   }
   return null;
 }

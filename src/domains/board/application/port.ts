@@ -1,0 +1,36 @@
+import type { ApiSession } from '@/lib/apiSession';
+import type {
+  BoardCategoryView,
+  CommunityPostView,
+  FeedResult,
+  ServiceNoticeView,
+} from '@/domains/board/domain/feed';
+
+export type BoardQuery = {
+  q?: string;
+  accountId?: string;
+  authorId?: string;
+};
+
+export type NewPost = {
+  title: string;
+  content: string;
+  categoryId?: string;
+  mediaIds?: string[];
+};
+
+export type BoardPort = {
+  listCommunity(query: BoardQuery): Promise<FeedResult<CommunityPostView[]>>;
+  readPost(postId: string, accountId?: string): Promise<FeedResult<CommunityPostView | null>>;
+  listCategories(session: ApiSession): Promise<FeedResult<BoardCategoryView[]>>;
+  createPost(session: ApiSession, input: NewPost): Promise<FeedResult<string>>;
+  updatePost(
+    session: ApiSession,
+    postId: string,
+    input: { title: string; content: string },
+  ): Promise<FeedResult<CommunityPostView>>;
+  deletePost(session: ApiSession, postId: string): Promise<FeedResult<null>>;
+  listServiceNotices(query: { q?: string }): Promise<FeedResult<ServiceNoticeView[]>>;
+  readServiceNotice(postId: string): Promise<FeedResult<ServiceNoticeView | null>>;
+  listMine(session: ApiSession): Promise<FeedResult<CommunityPostView[]>>;
+};

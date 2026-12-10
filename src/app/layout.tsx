@@ -11,7 +11,7 @@ const notoSansKr = Noto_Sans_KR({
 });
 
 export const metadata: Metadata = {
-  title: 'ㅅㄷㅌ',
+  title: 'PawInTalk',
   description: '작은 질문도 반가워요',
 };
 

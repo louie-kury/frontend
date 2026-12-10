@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { Building2, ChevronDown, MapPin } from 'lucide-react';
+import type { ConsultLive } from '@/domains/consult/domain/chat';
 import type { ConsultDraft } from '@/domains/consult/domain/model';
 import { ConsultIcon } from '@/components/atoms/consult-icon';
 import { ConsultSubmitButton } from '@/components/atoms/consult-submit-button';
@@ -16,8 +17,52 @@ import { Section } from '@/components/ui/section';
 import { ScreenFooter, ScreenScroll } from '@/components/ui/screen';
 import { Text } from '@/components/ui/type';
 
-export function ConsultSessionBody({ state }: { state: ConsultDraft }) {
-  const elapsed = useSessionClock();
+function sessionVet(live: ConsultLive) {
+  return {
+    name: live.vetName || matchedVet.name,
+    field: live.vetField || matchedVet.field,
+    clinic: live.clinic || matchedVet.clinic,
+    address: live.clinicAddress || matchedVet.address,
+    photo: matchedVet.photo,
+  };
+}
+
+function useConsultEnded(roomId: string, initial: boolean) {
+  const [ended, setEnded] = useState(initial);
+  const [trackedRoom, setTrackedRoom] = useState(roomId);
+  const [trackedInitial, setTrackedInitial] = useState(initial);
+  if (trackedRoom !== roomId || trackedInitial !== initial) {
+    setTrackedRoom(roomId);
+    setTrackedInitial(initial);
+    setEnded(initial);
+  }
+  useEffect(() => {
+    if (!roomId || initial) {
+      return;
+    }
+    let active = true;
+    const source = new EventSource(`/api/consult/rooms/${roomId}/events`);
+    source.onmessage = (event) => {
+      if (!active) {
+        return;
+      }
+      const data = JSON.parse(event.data) as { ended?: boolean };
+      if (data.ended) {
+        setEnded(true);
+      }
+    };
+    return () => {
+      active = false;
+      source.close();
+    };
+  }, [roomId, initial]);
+  return ended;
+}
+
+export function ConsultSessionBody({ state, live }: { state: ConsultDraft; live: ConsultLive }) {
+  const elapsed = useSessionClock(live.openedAt);
+  const ended = useConsultEnded(live.roomId, live.ended);
+  const vet = sessionVet(live);
   const [micOn, setMicOn] = useState(true);
   const [videoOn, setVideoOn] = useState(true);
   const [expanded, setExpanded] = useState(false);
@@ -30,8 +75,8 @@ export function ConsultSessionBody({ state }: { state: ConsultDraft }) {
   }
   const fullscreen = state.method === 'video' && expanded;
 
-  if (state.method === 'chat') {
-    return <ChatDesk state={state} elapsed={elapsed} />;
+  if (ended || state.method === 'chat') {
+    return <ChatDesk state={state} elapsed={elapsed} live={live} ended={ended} />;
   }
 
   return (
@@ -40,7 +85,7 @@ export function ConsultSessionBody({ state }: { state: ConsultDraft }) {
         <div className="sticky top-0 z-10 bg-[#faf6f2] pb-1">
           <ConsultMethodSwitch method={state.method} />
         </div>
-        <VetCard ended={false} collapsible={state.method === 'video'} />
+        <VetCard ended={false} collapsible={state.method === 'video'} vet={vet} />
         {state.method === 'voice' ? (
           <VoiceStage
             micOn={micOn}
@@ -51,6 +96,7 @@ export function ConsultSessionBody({ state }: { state: ConsultDraft }) {
         ) : (
           <ConsultVideoStage
             petName={pet.name}
+            vetName={vet.name}
             elapsed={elapsed}
             micOn={micOn}
             videoOn={videoOn}
@@ -66,7 +112,7 @@ export function ConsultSessionBody({ state }: { state: ConsultDraft }) {
         {state.method === 'video' && !tabbed ? (
           <MemoCard memo={state.memo} seq={state.seq} />
         ) : null}
-        {tabbed ? <TabbedDesk state={state} /> : null}
+        {tabbed ? <TabbedDesk state={state} live={live} /> : null}
       </ScreenScroll>
       <ScreenFooter className="pt-2">
         <ConsultSubmitButton intent="open-end" className={secondaryActionClass}>
@@ -77,7 +123,15 @@ export function ConsultSessionBody({ state }: { state: ConsultDraft }) {
   );
 }
 
-export function VetCard({ ended, collapsible = false }: { ended: boolean; collapsible?: boolean }) {
+export function VetCard({
+  ended,
+  collapsible = false,
+  vet = matchedVet,
+}: {
+  ended: boolean;
+  collapsible?: boolean;
+  vet?: { name: string; field: string; clinic: string; address: string; photo: string };
+}) {
   const [open, setOpen] = useState(true);
   const status = ended ? '상담 종료' : '상담중';
 
@@ -91,14 +145,14 @@ export function VetCard({ ended, collapsible = false }: { ended: boolean; collap
         className="flex w-full items-center gap-2 rounded-[20px] bg-[#fffdfa] px-2.5 py-2 text-left"
       >
         <Image
-          src={matchedVet.photo}
+          src={vet.photo}
           alt=""
           width={32}
           height={32}
           className="size-8 rounded-full object-cover object-[center_18%]"
         />
         <Text as="span" weight="medium" className="min-w-0 truncate">
-          {matchedVet.name}
+          {vet.name}
         </Text>
         <StatusPill>{status}</StatusPill>
         <DisclosureMark open={false} className="ml-auto" />
@@ -110,7 +164,7 @@ export function VetCard({ ended, collapsible = false }: { ended: boolean; collap
     <Section tone="card" className="p-3">
       <div className="flex items-center gap-2">
         <Image
-          src={matchedVet.photo}
+          src={vet.photo}
           alt="김길동 수의사 프로필"
           width={44}
           height={44}
@@ -119,12 +173,12 @@ export function VetCard({ ended, collapsible = false }: { ended: boolean; collap
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <Text weight="bold" className="min-w-0 truncate">
-              {matchedVet.name}
+              {vet.name}
             </Text>
             <StatusPill>{status}</StatusPill>
           </div>
           <Text size="caption" tone="brand" className="mt-0.5 truncate">
-            {matchedVet.field}
+            {vet.field}
           </Text>
         </div>
         {collapsible ? (
@@ -142,11 +196,11 @@ export function VetCard({ ended, collapsible = false }: { ended: boolean; collap
       <div className="mt-2.5 flex flex-col gap-1 border-t border-[#f3ebe7] pt-2.5">
         <p className="flex items-center gap-1.5 text-[11px] leading-4 text-[#796a70]">
           <Building2 aria-hidden className="size-3 shrink-0 text-[#a8989c]" strokeWidth={1.75} />
-          <span className="min-w-0 truncate">{matchedVet.clinic}</span>
+          <span className="min-w-0 truncate">{vet.clinic}</span>
         </p>
         <p className="flex items-center gap-1.5 text-[11px] leading-4 text-[#796a70]">
           <MapPin aria-hidden className="size-3 shrink-0 text-[#a8989c]" strokeWidth={1.75} />
-          <span className="min-w-0 truncate">{matchedVet.address}</span>
+          <span className="min-w-0 truncate">{vet.address}</span>
         </p>
       </div>
     </Section>
@@ -171,11 +225,12 @@ function DisclosureMark({ open, className = '' }: { open: boolean; className?: s
   );
 }
 
-function useSessionClock() {
+function useSessionClock(openedAt: string) {
   const [elapsed, setElapsed] = useState('00:00:00');
 
   useEffect(() => {
-    const started = Date.now();
+    const parsed = Date.parse(openedAt);
+    const started = Number.isNaN(parsed) ? Date.now() : parsed;
     const tick = () => {
       const total = Math.floor((Date.now() - started) / 1000);
       const hours = Math.floor(total / 3600);
@@ -187,7 +242,7 @@ function useSessionClock() {
     tick();
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [openedAt]);
 
   return elapsed;
 }
@@ -223,7 +278,7 @@ function VoiceStage({
   );
 }
 
-function TabbedDesk({ state }: { state: ConsultDraft }) {
+function TabbedDesk({ state, live }: { state: ConsultDraft; live: ConsultLive }) {
   const memoOn = state.panel !== 'chat';
   return (
     <Section tone="white" className="relative flex min-h-[280px] flex-1 flex-col p-3.5">
@@ -253,7 +308,7 @@ function TabbedDesk({ state }: { state: ConsultDraft }) {
         <MemoField memo={state.memo} seq={state.seq} />
       ) : (
         <div className="mt-3 flex min-h-0 flex-1 flex-col">
-          <ConsultChatThread state={state} />
+          <ConsultChatThread live={live} />
         </div>
       )}
     </Section>
@@ -297,12 +352,23 @@ function MemoField({ memo, seq }: { memo: string; seq: number }) {
   );
 }
 
-function ChatDesk({ state, elapsed }: { state: ConsultDraft; elapsed: string }) {
+function ChatDesk({
+  state,
+  elapsed,
+  live,
+  ended,
+}: {
+  state: ConsultDraft;
+  elapsed: string;
+  live: ConsultLive;
+  ended: boolean;
+}) {
+  const vet = sessionVet(live);
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-[#faf6f2]">
       <div className="flex shrink-0 items-center gap-2.5 border-b border-[#e4d8d4] bg-white px-4 py-2.5">
         <Image
-          src={matchedVet.photo}
+          src={vet.photo}
           alt=""
           width={40}
           height={40}
@@ -310,23 +376,33 @@ function ChatDesk({ state, elapsed }: { state: ConsultDraft; elapsed: string }) 
         />
         <div className="min-w-0 flex-1">
           <Text weight="bold" className="truncate">
-            {matchedVet.name}
+            {vet.name}
           </Text>
-          <ConsultElapsed elapsed={elapsed} tone="light" />
+          {ended ? (
+            <Text size="caption" className="text-[#38684f]">
+              상담 종료
+            </Text>
+          ) : (
+            <ConsultElapsed elapsed={elapsed} tone="light" />
+          )}
         </div>
-        <button
-          type="submit"
-          name="intent"
-          value="open-end"
-          className="shrink-0 rounded-full px-2.5 py-1.5 text-xs leading-[18px] font-bold text-[#b14040]"
-        >
-          종료
-        </button>
+        {ended ? null : (
+          <button
+            type="submit"
+            name="intent"
+            value="open-end"
+            className="shrink-0 rounded-full px-2.5 py-1.5 text-xs leading-[18px] font-bold text-[#b14040]"
+          >
+            종료
+          </button>
+        )}
       </div>
-      <div className="shrink-0 border-b border-[#e4d8d4] bg-[#faf6f2] px-4 py-2">
-        <ConsultMethodSwitch method={state.method} />
-      </div>
-      <ConsultChatThread state={state} />
+      {ended ? null : (
+        <div className="shrink-0 border-b border-[#e4d8d4] bg-[#faf6f2] px-4 py-2">
+          <ConsultMethodSwitch method={state.method} />
+        </div>
+      )}
+      <ConsultChatThread live={{ ...live, ended }} />
     </div>
   );
 }

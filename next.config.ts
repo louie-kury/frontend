@@ -9,8 +9,10 @@ const nextConfig: NextConfig = {
     agentFeedback: true,
     serverActions: {
       allowedOrigins: ['localhost:3000', '127.0.0.1:3000'],
+      bodySizeLimit: '110mb',
     },
   },
+  serverExternalPackages: ['@prisma/client', 'prisma', 'mysql2'],
   cacheComponents: true,
   partialPrefetching: true,
 };

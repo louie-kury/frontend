@@ -51,6 +51,21 @@ function ProfileDetail({ user }: { user: AuthViewer }) {
           {user.email}
         </Text>
       ) : null}
+      <Link href="/my" className="text-xs leading-[18px] font-bold text-[#77565e]">
+        마이페이지
+      </Link>
+      <Link href="/find" className="text-xs leading-[18px] font-bold text-[#77565e]">
+        병원·수의사 찾기
+      </Link>
+      <Link href="/community" className="text-xs leading-[18px] font-bold text-[#77565e]">
+        커뮤니티
+      </Link>
+      <Link href="/notices" className="text-xs leading-[18px] font-bold text-[#77565e]">
+        공지사항
+      </Link>
+      <Link href="/my/profile/edit" className="text-xs leading-[18px] font-bold text-[#77565e]">
+        내 정보 수정
+      </Link>
     </div>
   );
 }
@@ -62,6 +77,18 @@ function SignedOutDetail() {
       <Text size="caption" tone="muted">
         로그인하면 이름과 이메일을 볼 수 있어요.
       </Text>
+      <Link href="/my" className="text-xs leading-[18px] font-bold text-[#77565e]">
+        마이페이지
+      </Link>
+      <Link href="/find" className="text-xs leading-[18px] font-bold text-[#77565e]">
+        병원·수의사 찾기
+      </Link>
+      <Link href="/community" className="text-xs leading-[18px] font-bold text-[#77565e]">
+        커뮤니티
+      </Link>
+      <Link href="/notices" className="text-xs leading-[18px] font-bold text-[#77565e]">
+        공지사항
+      </Link>
       <Link href="/login" className="text-xs leading-[18px] font-bold text-[#77565e]">
         로그인
       </Link>

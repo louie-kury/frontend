@@ -1,7 +1,14 @@
 import { SIGNUP_STEPS, type SignupStep } from '@/schema/signupSchema';
 
 export type SignupIntent =
-  'next' | 'back' | 'check-email' | 'verify-email' | 'reset-email' | 'finish' | 'skip-pet';
+  | 'next'
+  | 'back'
+  | 'check-email'
+  | 'verify-email'
+  | 'reset-email'
+  | 'set-address'
+  | 'finish'
+  | 'skip-pet';
 
 export type SignupFormState = {
   step: SignupStep;

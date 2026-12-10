@@ -35,7 +35,7 @@ export function AuthHeader({
       <p className="flex-1 text-center text-sm leading-[22px] font-medium text-[#4e3b3d]">
         {title}
       </p>
-      <p className="text-[22px] leading-none font-bold text-[#4e3b3d]">ㅅㄷㅌ</p>
+      <p className="text-[22px] leading-none font-bold text-[#4e3b3d]">PawInTalk</p>
     </header>
   );
 }

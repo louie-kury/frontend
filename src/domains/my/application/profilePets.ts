@@ -1,0 +1,26 @@
+import type { MemberPort, PetDraft, PetPort } from '@/domains/my/application/port';
+import type { ApiSession } from '@/lib/apiSession';
+
+export function loadProfile(port: MemberPort, session: ApiSession) {
+  return port.readProfile(session);
+}
+
+export function saveNickname(port: MemberPort, session: ApiSession, nickname: string) {
+  return port.updateNickname(session, nickname);
+}
+
+export function loadPets(port: PetPort, session: ApiSession) {
+  return port.listPets(session);
+}
+
+export function loadPet(port: PetPort, session: ApiSession, petId: string) {
+  return port.readPet(session, petId);
+}
+
+export function savePetChanges(port: PetPort, session: ApiSession, petId: string, draft: PetDraft) {
+  return port.updatePet(session, petId, draft);
+}
+
+export function removePets(port: PetPort, session: ApiSession, petIds: string[]) {
+  return port.deletePets(session, petIds);
+}

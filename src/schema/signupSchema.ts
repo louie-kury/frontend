@@ -49,6 +49,11 @@ export const phoneSchema = z
   .trim()
   .regex(/^010[0-9]{8}$/, '010으로 시작하는 숫자 11자리를 입력해 주세요.');
 
+export const signupAddressSchema = z.object({
+  zip: z.string().trim().min(1, '주소를 찾아 주세요.'),
+  address: z.string().trim().min(1, '주소를 찾아 주세요.'),
+});
+
 export const emailSchema = z.string().trim().email('이메일을 확인해 주세요.');
 
 export const emailCodeSchema = z

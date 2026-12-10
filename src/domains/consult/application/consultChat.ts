@@ -1,0 +1,80 @@
+import { readConsultDraft } from '@/domains/consult/application/consultService';
+import type { ConsultLive } from '@/domains/consult/domain/chat';
+import { emptyConsultLive } from '@/domains/consult/domain/chat';
+import type { ConsultDraft } from '@/domains/consult/domain/model';
+import {
+  addRoomMessage,
+  closeConsultRoom,
+  ensureConsultRoom,
+  isConsultClosed,
+  listRoomMessages,
+} from '@/domains/consult/infrastructure/prisma/chatStore';
+import { readApiSession } from '@/lib/apiSession';
+
+const unavailable = '상담 채팅 저장소에 연결하지 못했습니다.';
+
+function liveFrom(
+  room: {
+    id: string;
+    status: string;
+    openedAt: Date;
+    vetName: string | null;
+    vetSpecialty: string | null;
+    hospitalName: string | null;
+    hospitalAddress: string | null;
+  },
+  messages: ConsultLive['messages'],
+): ConsultLive {
+  return {
+    roomId: room.id,
+    openedAt: room.openedAt.toISOString(),
+    messages,
+    vetName: room.vetName ?? '',
+    vetField: room.vetSpecialty ?? '',
+    clinic: room.hospitalName ?? '',
+    clinicAddress: room.hospitalAddress ?? '',
+    ended: room.status === 'ended',
+    error: '',
+  };
+}
+
+export async function openConsultChat(draft: ConsultDraft): Promise<ConsultLive> {
+  const session = await readApiSession();
+  const room = await ensureConsultRoom(draft, session?.accountId ?? '');
+  return liveFrom(room, await listRoomMessages(room.id));
+}
+
+export async function readConsultChat(roomId: string): Promise<ConsultLive> {
+  const draft = await readConsultDraft();
+  const room = await ensureConsultRoom(draft, (await readApiSession())?.accountId ?? '');
+  if (!draft.requestUuid || room.id !== roomId || room.requestUuid !== draft.requestUuid) {
+    return { ...emptyConsultLive, error: '이 상담의 채팅을 볼 수 없습니다.' };
+  }
+  return liveFrom(room, await listRoomMessages(room.id));
+}
+
+export async function sendConsultChatLine(input: {
+  roomId: string;
+  text: string;
+  mediaKind?: 'image' | 'video';
+  mediaName?: string;
+}) {
+  try {
+    const live = await readConsultChat(input.roomId);
+    if (live.error || !live.roomId) {
+      return { ok: false as const, message: live.error || '상담 방을 찾지 못했습니다.' };
+    }
+    return await addRoomMessage(live.roomId, input);
+  } catch {
+    return { ok: false as const, message: unavailable };
+  }
+}
+
+export async function consultRoomIsClosed(requestUuid: string) {
+  return isConsultClosed(requestUuid);
+}
+
+export async function finishConsultChat() {
+  const draft = await readConsultDraft();
+  await closeConsultRoom(draft.requestUuid);
+}

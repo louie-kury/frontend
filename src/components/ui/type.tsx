@@ -2,9 +2,10 @@ import type { ComponentProps, ReactNode } from 'react';
 import { joinClass } from '@/components/ui/cn';
 
 const toneClass = {
-  ink: 'text-[#352c32]',
-  muted: 'text-[#796a70]',
+  ink: 'text-[#4e3b3d]',
+  muted: 'text-[#8d7266]',
   brand: 'text-[#77565e]',
+  accent: 'text-[#c4513a]',
   danger: 'text-[#b14040]',
   success: 'text-[#38684f]',
   white: 'text-white',
@@ -12,6 +13,7 @@ const toneClass = {
 } as const;
 
 const sizeClass = {
+  title: 'text-lg leading-7',
   lead: 'text-base leading-6',
   body: 'text-sm leading-[22px]',
   caption: 'text-xs leading-[18px]',

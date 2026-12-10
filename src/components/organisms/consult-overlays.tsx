@@ -184,13 +184,27 @@ function ExtendModal() {
 }
 
 function ReviewModal({ state }: { state: ConsultDraft }) {
-  const [review, setReview] = useState(state.review);
-  const [seq, setSeq] = useState(state.seq);
-  if (state.seq !== seq) {
-    setSeq(state.seq);
-    setReview(state.review);
-  }
-  const ready = state.rating > 0 && review.trim().length > 0;
+  return (
+    <ReviewFields
+      key={state.seq}
+      review={state.review}
+      rating={state.rating}
+      fieldError={state.fieldError}
+    />
+  );
+}
+
+function ReviewFields({
+  review,
+  rating,
+  fieldError,
+}: {
+  review: string;
+  rating: number;
+  fieldError: string;
+}) {
+  const [length, setLength] = useState(review.length);
+  const [ready, setReady] = useState(review.trim().length > 0);
 
   return (
     <Section as="div" tone="soft" className="flex flex-col gap-4 p-[22px]">
@@ -204,34 +218,39 @@ function ReviewModal({ state }: { state: ConsultDraft }) {
             value={`set-rating:${score}`}
             aria-label={`${score}점`}
           >
-            <ConsultIcon
-              name={score <= state.rating ? 'icon-star.svg' : 'icon-star-empty.svg'}
-              alt=""
-            />
+            <ConsultIcon name={score <= rating ? 'icon-star.svg' : 'icon-star-empty.svg'} alt="" />
           </button>
         ))}
       </div>
       <textarea
         name="review"
-        value={review}
-        onChange={(event) => setReview(event.target.value.slice(0, 200))}
+        defaultValue={review}
+        maxLength={200}
+        onChange={(event) => {
+          setLength(event.target.value.length);
+          setReady(event.target.value.trim().length > 0);
+        }}
         placeholder="1자 이상 입력해주세요."
         aria-label="후기"
         className="min-h-[174px] w-full resize-none rounded-2xl border border-[#e4d8d4] bg-white p-3.5 text-sm leading-[22px] text-[#352c32] outline-none placeholder:text-[#796a70]"
       />
       <Text size="caption" tone="muted" className="text-right">
-        {review.length} / 200
+        {length} / 200
       </Text>
-      {state.fieldError ? (
+      {fieldError ? (
         <Text size="caption" tone="danger">
-          {state.fieldError}
+          {fieldError}
         </Text>
       ) : null}
       <div className="flex gap-2">
         <button type="submit" name="intent" value="close" className={secondarySplitClass}>
           닫기
         </button>
-        <ConsultSubmitButton intent="submit-review" disabled={!ready} className={primarySplitClass}>
+        <ConsultSubmitButton
+          intent="submit-review"
+          disabled={rating === 0 || !ready}
+          className={primarySplitClass}
+        >
           등록
         </ConsultSubmitButton>
       </div>
