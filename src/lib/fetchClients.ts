@@ -67,6 +67,15 @@ function toSpringBody<T>(value: unknown, status: number): SpringResult<T> | null
   const body = value as Record<string, unknown>;
   const message = typeof body.message === 'string' ? body.message : '';
   const data = (body.data ?? null) as T | null;
+  if (typeof body.errorCode === 'string' && body.errorCode) {
+    return {
+      success: false,
+      code: typeof body.code === 'number' || typeof body.code === 'string' ? body.code : status,
+      errorCode: body.errorCode,
+      message,
+      data,
+    };
+  }
   const envelope = Object.keys(body).every((key) =>
     ['data', 'message', 'status', 'code', 'success'].includes(key),
   );

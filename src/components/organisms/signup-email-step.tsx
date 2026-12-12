@@ -91,11 +91,11 @@ function EmailFields({ state }: { state: SignupFormState }) {
       </div>
       <SignupSubmitButton
         intent="check-email"
-        pendingLabel="중복 확인 중"
+        pendingLabel="인증번호 발송 중"
         className={signupPrimaryClass}
         disabled={locked}
       >
-        이메일 중복 확인
+        인증번호 받기
       </SignupSubmitButton>
       {locked ? (
         <>

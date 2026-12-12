@@ -215,7 +215,7 @@ export async function submitSignup(
       emailProof: '',
       emailSentAt: 0,
       fieldError: '',
-      formError: '이메일 중복 확인부터 다시 진행해 주세요.',
+      formError: '인증번호를 다시 받아 이메일 인증을 진행해 주세요.',
     };
   }
 
@@ -251,7 +251,7 @@ export async function submitSignup(
       if (!current.emailLocked || !current.emailSentAt) {
         return fail(
           { ...current, step: 'email' },
-          '이메일 중복 확인 후 인증번호를 받을 수 있어요.',
+          '인증번호 받기를 눌러 인증번호를 먼저 받아 주세요.',
         );
       }
       if (Date.now() - current.emailSentAt > EMAIL_CODE_MS) {
@@ -287,6 +287,12 @@ export async function submitSignup(
         return fail(current, available.message);
       }
     }
+    if (intent === 'next' && current.step === 'nickname') {
+      const available = await port.checkNickname(current.nickname.trim());
+      if (!available.ok) {
+        return fail(current, available.message);
+      }
+    }
     if (intent === 'finish' || intent === 'skip-pet' || current.step === 'petAge') {
       if (current.social) {
         return fail(current, '소셜 계정은 아직 비밀번호 없이 가입할 수 없어요.', 'loginId');
@@ -309,8 +315,20 @@ export async function submitSignup(
           .slice(0, 255),
       });
       if (!registered.ok) {
-        const step = registered.message.includes('아이디') ? 'loginId' : current.step;
-        return { ...current, step, fieldError: '', formError: registered.message };
+        if (registered.errorCode === 'NICKNAME_ALREADY_EXISTS') {
+          return fail(current, registered.message, 'nickname');
+        }
+        if (registered.errorCode === 'LOGIN_ID_ALREADY_EXISTS') {
+          return fail(current, registered.message, 'loginId');
+        }
+        if (registered.errorCode === 'EMAIL_ALREADY_EXISTS') {
+          return fail(
+            { ...current, emailProof: '', emailLocked: false, emailSentAt: 0 },
+            registered.message,
+            'email',
+          );
+        }
+        return { ...current, fieldError: '', formError: registered.message };
       }
       return { ...current, step: 'done', fieldError: '', formError: '' };
     }
