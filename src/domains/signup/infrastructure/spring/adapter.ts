@@ -1,6 +1,7 @@
 import type { SignupPort } from '@/domains/signup/application/port';
 import {
   checkSignupLoginId,
+  checkSignupNickname,
   registerCaregiver,
   requestSignupEmailCode,
   verifySignupEmailCode,
@@ -8,6 +9,7 @@ import {
 
 export const springSignupAdapter: SignupPort = {
   checkLoginId: checkSignupLoginId,
+  checkNickname: checkSignupNickname,
   requestEmailCode: requestSignupEmailCode,
   verifyEmailCode: verifySignupEmailCode,
   register: registerCaregiver,

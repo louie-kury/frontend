@@ -18,6 +18,22 @@ export async function checkSignupLoginId(loginId: string) {
   return { ok: true as const };
 }
 
+export async function checkSignupNickname(nickname: string) {
+  const response = await springFetch.post<{ available?: boolean }>(matchApiUrl.auth.nicknameCheck, {
+    nickname: nickname.trim(),
+  });
+  if (!response.success || typeof response.data?.available !== 'boolean') {
+    return { ok: false as const, message: response.message || '닉네임을 확인하지 못했습니다.' };
+  }
+  if (!response.data.available) {
+    return {
+      ok: false as const,
+      message: '이미 사용 중인 닉네임입니다. 다른 닉네임을 입력해 주세요.',
+    };
+  }
+  return { ok: true as const };
+}
+
 export async function requestSignupEmailCode(email: string) {
   const response = await springFetch.post(matchApiUrl.auth.emailCode, { email });
   if (!response.success) {
@@ -60,6 +76,7 @@ export async function registerCaregiver(input: CaregiverSignupInput) {
     return {
       ok: false as const,
       message: response.message || '회원가입에 실패했습니다.',
+      code: response.code,
     };
   }
   return { ok: true as const };

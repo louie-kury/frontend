@@ -3,6 +3,7 @@ export const matchApiUrl = {
     login: '/auth-service/api/auth/login',
     signup: '/auth-service/api/auth/signup/caregiver',
     loginIdCheck: '/auth-service/api/auth/signup/login-id/check',
+    nicknameCheck: '/auth-service/api/auth/signup/nickname/check',
     emailCode: '/auth-service/api/auth/signup/email/code',
     emailVerify: '/auth-service/api/auth/signup/email/verify',
     getUserData: '/auth-service/api/auth/me',
