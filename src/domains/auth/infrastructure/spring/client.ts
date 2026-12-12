@@ -1,3 +1,7 @@
+import 'server-only';
+
+import { headers } from 'next/headers';
+
 import { matchApiUrl } from '@/config/apiuri';
 import { springFetch } from '@/lib/fetchClients';
 import type { SpringLoginData } from '@/types/response/springApiResponseType';
@@ -7,10 +11,20 @@ function isLoginData(value: SpringLoginData | null): value is SpringLoginData {
 }
 
 export async function springAuthLogin(loginId: string, password: string) {
-  const response = await springFetch.post<SpringLoginData>(matchApiUrl.auth.login, {
-    loginId: loginId.trim(),
-    password,
-  });
+  const requestHeaders = await headers();
+  const response = await springFetch.post<SpringLoginData>(
+    matchApiUrl.auth.login,
+    {
+      loginId: loginId.trim(),
+      password,
+    },
+    {
+      headers: {
+        'X-BFF-Internal-Key': process.env.GATEWAY_BFF_INTERNAL_KEY ?? '',
+        'X-Client-IP': requestHeaders.get('x-real-ip') ?? '',
+      },
+    },
+  );
   if (!response.success || !isLoginData(response.data)) {
     return {
       ok: false as const,
