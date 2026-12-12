@@ -3,6 +3,7 @@ import { afterEach, mock, test } from 'node:test';
 import { createFetchClient, springFetch } from '@/lib/fetchClients';
 import { matchApiUrl } from '@/config/apiuri';
 import { springSignupAdapter } from '@/domains/signup/infrastructure/spring/adapter';
+import { springMemberAdapter } from '@/domains/my/infrastructure/spring/memberAdapter';
 import { submitSignup } from '@/domains/signup/application/submitSignup';
 import type { SignupPort } from '@/domains/signup/application/port';
 import { initialSignupState, type SignupFormState } from '@/domains/signup/domain/state';
@@ -51,10 +52,23 @@ test('Auth 오류 코드와 메시지를 보존한다', async () => {
     );
     const result = await createFetchClient('https://api.example.test').post('/signup');
     assert.equal(result.success, false);
-    assert.equal(result.code, 'EMAIL_ALREADY_EXISTS');
+    assert.equal(result.code, 409);
+    assert.equal(result.errorCode, 'EMAIL_ALREADY_EXISTS');
     assert.equal(result.message, '이미 사용 중인 이메일입니다.');
     mock.restoreAll();
   }
+});
+
+test('Auth 형식의 404 응답에서도 기존 프로필 없음 처리를 유지한다', async () => {
+  respond(
+    { code: 404, errorCode: 'PROFILE_NOT_FOUND', message: '프로필을 찾을 수 없습니다.' },
+    404,
+  );
+  mock.method(springFetch, 'get', createFetchClient('https://api.example.test').get);
+  assert.deepEqual(
+    await springMemberAdapter.readProfile({ token: 'test-token', accountId: 'test-account' }),
+    { ok: true, profile: null },
+  );
 });
 
 test('기존 성공·실패 응답 형식과 일반 데이터 응답을 유지한다', async () => {
@@ -132,13 +146,14 @@ test('최종 가입 어댑터가 오류 코드를 전달하고 닉네임 수정 
   };
   const request = mock.method(springFetch, 'post', async () => ({
     success: false,
-    code: 'NICKNAME_ALREADY_EXISTS',
+    code: 409,
+    errorCode: 'NICKNAME_ALREADY_EXISTS',
     message: '이미 사용 중인 닉네임입니다.',
     data: null,
   }));
   assert.deepEqual(await springSignupAdapter.register(input), {
     ok: false,
-    code: 'NICKNAME_ALREADY_EXISTS',
+    errorCode: 'NICKNAME_ALREADY_EXISTS',
     message: '이미 사용 중인 닉네임입니다.',
   });
   mock.restoreAll();
@@ -221,13 +236,15 @@ test('최종 가입 충돌을 오류 코드로 분기하고 입력을 보존한�
     petName: '반려동물',
   };
   for (const intent of ['finish', 'skip-pet']) {
-    for (const [code, step] of [
+    for (const [errorCode, step] of [
       ['NICKNAME_ALREADY_EXISTS', 'nickname'],
       ['LOGIN_ID_ALREADY_EXISTS', 'loginId'],
       ['EMAIL_ALREADY_EXISTS', 'email'],
     ]) {
       const result = await submitSignup(
-        signupPort({ register: async () => ({ ok: false, code, message: '중복되었습니다.' }) }),
+        signupPort({
+          register: async () => ({ ok: false, errorCode, message: '중복되었습니다.' }),
+        }),
         state,
         posted(state, intent),
       );
@@ -250,7 +267,7 @@ test('알 수 없는 가입 오류는 단계 이동 없이 표시하고 성공 �
     signupPort({
       register: async () => ({
         ok: false,
-        code: 'SERVICE_UNAVAILABLE',
+        errorCode: 'SERVICE_UNAVAILABLE',
         message: '아이디를 포함한 요청을 처리하지 못했습니다.',
       }),
     }),

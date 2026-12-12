@@ -315,13 +315,13 @@ export async function submitSignup(
           .slice(0, 255),
       });
       if (!registered.ok) {
-        if (registered.code === 'NICKNAME_ALREADY_EXISTS') {
+        if (registered.errorCode === 'NICKNAME_ALREADY_EXISTS') {
           return fail(current, registered.message, 'nickname');
         }
-        if (registered.code === 'LOGIN_ID_ALREADY_EXISTS') {
+        if (registered.errorCode === 'LOGIN_ID_ALREADY_EXISTS') {
           return fail(current, registered.message, 'loginId');
         }
-        if (registered.code === 'EMAIL_ALREADY_EXISTS') {
+        if (registered.errorCode === 'EMAIL_ALREADY_EXISTS') {
           return fail(
             { ...current, emailProof: '', emailLocked: false, emailSentAt: 0 },
             registered.message,

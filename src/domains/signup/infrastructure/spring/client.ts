@@ -76,7 +76,7 @@ export async function registerCaregiver(input: CaregiverSignupInput) {
     return {
       ok: false as const,
       message: response.message || '회원가입에 실패했습니다.',
-      code: response.code,
+      errorCode: response.errorCode,
     };
   }
   return { ok: true as const };

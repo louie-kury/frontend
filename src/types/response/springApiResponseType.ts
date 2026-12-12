@@ -1,6 +1,7 @@
 export interface SpringApiResponseType<T> {
   success: boolean;
   code: number | string;
+  errorCode?: string;
   message: string;
   data: T;
 }

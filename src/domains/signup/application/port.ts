@@ -1,6 +1,6 @@
 import type { CaregiverSignupInput } from '@/schema/signupSchema';
 
-export type SignupResult = { ok: true } | { ok: false; message: string; code?: number | string };
+export type SignupResult = { ok: true } | { ok: false; message: string; errorCode?: string };
 
 export type EmailProofResult = { ok: true; proof: string } | { ok: false; message: string };
 
