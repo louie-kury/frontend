@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import { MyGate } from '@/components/molecules/my-gate';
 import { MyProfileView } from '@/components/organisms/my-profile-view';
-import { loadMyProfilePage } from '@/domains/my/interface/actions';
+import { loadMyAccountPage, loadMyProfilePage } from '@/domains/my/interface/actions';
 
 export default function ProfilePage({
   searchParams,
@@ -17,10 +17,16 @@ export default function ProfilePage({
 
 async function ProfileLoader({ searchParams }: { searchParams: Promise<{ notice?: string }> }) {
   const query = await searchParams;
-  const profile = await loadMyProfilePage();
+  const [profile, account] = await Promise.all([loadMyProfilePage(), loadMyAccountPage()]);
   return (
     <MyGate>
-      <MyProfileView notice={query.notice} profile={profile.profile} error={profile.message} />
+      <MyProfileView
+        notice={query.notice}
+        profile={profile.profile}
+        error={profile.message}
+        account={account.account}
+        accountError={account.message}
+      />
     </MyGate>
   );
 }

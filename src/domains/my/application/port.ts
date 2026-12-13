@@ -8,6 +8,20 @@ export type ProfileSnapshot = {
   profileImageUrl: string;
 };
 
+export type AccountSnapshot = {
+  accountId: string;
+  name: string;
+  phoneNumber: string | null;
+  address: string | null;
+  email: string;
+};
+
+export type AccountPort = {
+  readAccount(
+    session: ApiSession,
+  ): Promise<{ ok: true; account: AccountSnapshot } | { ok: false; message: string }>;
+};
+
 export type PetDraft = {
   name: string;
   speciesId: string;

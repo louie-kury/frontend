@@ -7,6 +7,7 @@ export type SpringRequest = {
   headers?: HeadersInit;
   signal?: AbortSignal;
   timeout?: number;
+  cache?: RequestCache;
 };
 
 type SpringResult<T> = SpringApiResponseType<T | null>;
@@ -165,6 +166,7 @@ export function createFetchClient(baseUrl = process.env.NEXT_PUBLIC_API_URL ?? '
       method,
       headers,
       signal: controller.signal,
+      cache: options.cache,
     };
 
     if (body !== undefined && method !== 'GET') {

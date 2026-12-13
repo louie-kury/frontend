@@ -7,6 +7,7 @@ export const matchApiUrl = {
     emailCode: '/auth-service/api/auth/signup/email/code',
     emailVerify: '/auth-service/api/auth/signup/email/verify',
     getUserData: '/auth-service/api/auth/me',
+    account: '/auth-service/api/auth/accounts/me',
   },
   matching: {
     consultations: '/matching-service/api/consultations',

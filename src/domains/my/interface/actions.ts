@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import {
+  loadAccount,
   loadPet,
   loadPetCatalog,
   loadPets,
@@ -13,7 +14,7 @@ import {
   savePetChanges,
 } from '@/domains/my/application/profilePets';
 import type { PetDraft } from '@/domains/my/application/port';
-import { memberGateway, petGateway } from '@/domains/my/composition';
+import { accountGateway, memberGateway, petGateway } from '@/domains/my/composition';
 import { readApiSession } from '@/lib/apiSession';
 
 const nicknamePattern = /^[가-힣A-Za-z0-9]{2,10}$/;
@@ -38,6 +39,16 @@ export async function loadMyProfilePage() {
     profile: result.profile,
     message: result.profile ? '' : '등록된 프로필이 없습니다.',
   };
+}
+
+export async function loadMyAccountPage() {
+  const session = await readApiSession();
+  if (!session) {
+    return { account: null, message: '로그인한 후 계정 정보를 확인해 주세요.' };
+  }
+  const result = await loadAccount(accountGateway, session);
+  if (!result.ok) return { account: null, message: result.message };
+  return { account: result.account, message: '' };
 }
 
 export async function loadPetOptions() {
@@ -141,7 +152,7 @@ export async function savePet(formData: FormData) {
 
 export async function saveProfile(formData: FormData) {
   const nickname = text(formData, 'nickname');
-  if (!text(formData, 'name') || !nickname || !text(formData, 'phone')) {
+  if (!nickname) {
     redirect('/my/profile/edit?error=required');
   }
   if (!nicknamePattern.test(nickname)) {
