@@ -33,7 +33,7 @@ export type BoardPort = {
   updatePost(
     session: ApiSession,
     postId: string,
-    input: { title: string; content: string },
+    input: { title: string; content: string; mediaIds?: string[] },
   ): Promise<FeedResult<CommunityPostView>>;
   deletePost(session: ApiSession, postId: string): Promise<FeedResult<null>>;
   setPostLike(
