@@ -9,7 +9,7 @@ export async function loadCommunityFeed(
 ) {
   const result = await port.listCommunity(query);
   if (!result.ok) return result;
-  return { ok: true as const, items: result.items.map((item) => withOwnNickname(item, viewer)) };
+  return { ...result, items: result.items.map((item) => withOwnNickname(item, viewer)) };
 }
 
 export async function loadCommunityPost(

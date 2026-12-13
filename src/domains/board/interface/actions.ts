@@ -43,9 +43,12 @@ const currentViewer = cache(async (): Promise<ViewerName | null> => {
   };
 });
 
-export async function loadCommunityPage(q?: string) {
+export async function loadCommunityPage(q?: string, page?: number) {
+  if (page !== undefined && (!Number.isSafeInteger(page) || page < 0)) {
+    return { ok: false as const, message: '잘못된 페이지입니다.' };
+  }
   const [session, viewer] = await Promise.all([currentSession(), currentViewer()]);
-  return loadCommunityFeed(boardGateway, { q, session }, viewer);
+  return loadCommunityFeed(boardGateway, { q, page, session }, viewer);
 }
 
 export async function loadCommunityDetail(postId: string) {

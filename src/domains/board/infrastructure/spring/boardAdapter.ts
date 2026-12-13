@@ -242,8 +242,8 @@ async function listPosts(boardUuid: string, query: BoardQuery) {
       boardUuid,
       q: query.q || undefined,
       authorUuid: query.authorId || undefined,
-      page: 0,
-      size: 50,
+      page: query.page ?? 0,
+      size: query.page === undefined ? 50 : 10,
       sort: 'latest',
     },
   });
@@ -261,7 +261,17 @@ async function listPosts(boardUuid: string, query: BoardQuery) {
       mapPost(item, query.session?.accountId ?? '', '', images.get(item.postUuid ?? '') ?? []),
     )
     .filter((item): item is CommunityPostView => Boolean(item));
-  return { ok: true as const, items };
+  const data = response.data;
+  const meta = data && typeof data === 'object' ? data : {};
+  return {
+    ok: true as const,
+    items,
+    nextPage: 'hasNext' in meta && meta.hasNext === true ? (query.page ?? 0) + 1 : null,
+    total:
+      'totalElements' in meta && typeof meta.totalElements === 'number'
+        ? meta.totalElements
+        : undefined,
+  };
 }
 
 async function listCommunity(query: BoardQuery) {
