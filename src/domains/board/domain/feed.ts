@@ -13,6 +13,7 @@ export type CommunityPostView = {
   at: string;
   edited: boolean;
   likes: number;
+  likedByMe: boolean | null;
   comments: number;
   images: string[];
   profileImage: string;
@@ -90,6 +91,7 @@ export function toBoardPost(view: CommunityPostView): BoardPost {
     at: view.at,
     edited: view.edited,
     likes: view.likes,
+    likedByMe: view.likedByMe,
     comments: view.comments,
     images: view.images,
     profileImage: view.profileImage,

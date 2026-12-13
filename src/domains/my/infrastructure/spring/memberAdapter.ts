@@ -1,5 +1,7 @@
+import { z } from 'zod';
 import { matchApiUrl } from '@/config/apiuri';
 import type { MemberPort, ProfileSnapshot } from '@/domains/my/application/port';
+import type { MemberChanges } from '@/domains/my/domain/profileChanges';
 import type { ApiSession } from '@/lib/apiSession';
 import { springFetch } from '@/lib/fetchClients';
 
@@ -8,7 +10,10 @@ type ProfileDto = {
   nickname?: string;
   statusMessage?: string | null;
   profileImageUrl?: string | null;
+  profileMedia?: unknown;
 };
+
+const profileMediaSchema = z.object({ mediaId: z.uuid() });
 
 function bearer(token: string) {
   return { headers: { Authorization: `Bearer ${token}` } };
@@ -29,17 +34,26 @@ function snapshot(dto: ProfileDto | null): ProfileSnapshot | null {
   const nickname = firstText(record, ['nickname', 'nickName', 'displayName']);
   if (!accountId || !nickname) return null;
   const status = record.statusMessage;
-  const photo = record.profileImageUrl;
+  const media = profileMediaSchema.safeParse(dto.profileMedia);
+  const legacyPhoto = dto.profileImageUrl;
   return {
     accountId,
     nickname,
     statusMessage: typeof status === 'string' ? status : '',
-    profileImageUrl: typeof photo === 'string' ? photo : '',
+    ...(media.success ? { profileMediaId: media.data.mediaId } : {}),
+    profileImageUrl: media.success
+      ? `/api/media/${media.data.mediaId}`
+      : typeof legacyPhoto === 'string'
+        ? legacyPhoto
+        : '',
   };
 }
 
 async function readProfile(session: ApiSession) {
-  const response = await springFetch.get<ProfileDto>(matchApiUrl.member.me, bearer(session.token));
+  const response = await springFetch.get<ProfileDto>(matchApiUrl.member.me, {
+    ...bearer(session.token),
+    cache: 'no-store',
+  });
   if (response.code === 404) return { ok: true as const, profile: null };
   if (!response.success) {
     return { ok: false as const, message: response.message || '프로필을 불러오지 못했습니다.' };
@@ -47,20 +61,29 @@ async function readProfile(session: ApiSession) {
   return { ok: true as const, profile: snapshot(response.data) };
 }
 
-async function updateNickname(session: ApiSession, nickname: string) {
+async function updateProfile(session: ApiSession, changes: MemberChanges) {
   const response = await springFetch.patch<ProfileDto>(
     matchApiUrl.member.me,
-    { nickname },
+    changes,
     bearer(session.token),
   );
   const profile = snapshot(response.data);
-  if (!response.success || !profile) {
-    return { ok: false as const, message: response.message || '닉네임을 저장하지 못했습니다.' };
+  if (
+    !response.success ||
+    !profile ||
+    (changes.profileMediaId && profile.profileMediaId !== changes.profileMediaId)
+  ) {
+    return {
+      ok: false as const,
+      message: response.message || '프로필을 저장하지 못했습니다.',
+      outcomeUnknown:
+        response.code === 0 || response.code === 502 || response.code === 504 || response.success,
+    };
   }
   return { ok: true as const, profile };
 }
 
 export const springMemberAdapter: MemberPort = {
   readProfile,
-  updateNickname,
+  updateProfile,
 };

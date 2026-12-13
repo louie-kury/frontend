@@ -36,15 +36,18 @@ export const accountChangesSchema = z
     '입력한 정보를 다시 확인해 주세요.',
   );
 
-export const profileChangesSchema = z.strictObject({
-  account: accountChangesSchema,
+const memberChangesSchema = z.strictObject({
   nickname: z
     .string()
     .regex(/^[가-힣A-Za-z0-9]{2,10}$/, '닉네임은 한글·영문·숫자 2~10자입니다.')
     .optional(),
+  profileMediaId: z.uuid('올린 사진을 다시 확인해 주세요.').optional(),
 });
 
+export const profileChangesSchema = memberChangesSchema.extend({ account: accountChangesSchema });
+
 export type AccountChanges = z.infer<typeof accountChangesSchema>;
+export type MemberChanges = z.infer<typeof memberChangesSchema>;
 export type ProfileDraft = { name: string; phoneNumber: string; address: string; nickname: string };
 
 export function changedProfile(draft: ProfileDraft, baseline: ProfileDraft) {

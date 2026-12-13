@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { transpileModule, ModuleKind, JsxEmit } from 'typescript';
 import type { AccountSnapshot, ProfileSnapshot } from '@/domains/my/application/port';
-import type { ReactElement } from 'react';
+import { createElement, type ReactElement } from 'react';
 
 const require = createRequire(import.meta.url);
 const source = readFileSync(
@@ -30,7 +30,10 @@ const dependencies: Record<string, unknown> = {
   'next/link': { default: 'a' },
   '@/domains/my/domain/catalog': { myProfile: { profilePublic: true } },
   '@/components/atoms/my-field': { myCardClass: '', myPrimaryClass: '' },
-  '@/components/molecules/my-avatar': { MyAvatar: 'span' },
+  '@/components/molecules/my-avatar': {
+    MyAvatar: ({ imageUrl }: { imageUrl?: string }) =>
+      createElement('span', { 'data-image-url': imageUrl }),
+  },
   '@/components/templates/my-screen': { MyScreen: 'main' },
   '@/components/ui/type': { Text: 'span' },
 };
@@ -85,4 +88,12 @@ test('두 조회가 모두 실패하면 각각의 오류를 표시한다', () =>
   );
   assert.ok(html.includes(error));
   assert.ok(html.includes(accountError));
+});
+
+test('새로 불러온 프로필의 사진 URL을 아바타에 전달한다', () => {
+  const profileImageUrl = '/api/media/22222222-2222-4222-8222-222222222222';
+  const html = renderToStaticMarkup(
+    MyProfileView({ profile: { ...profile, profileImageUrl }, account }),
+  );
+  assert.ok(html.includes(`data-image-url="${profileImageUrl}"`));
 });

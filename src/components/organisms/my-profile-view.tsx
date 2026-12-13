@@ -34,7 +34,7 @@ export function MyProfileView({
     >
       {profile ? (
         <div className="flex flex-col items-center gap-2 py-2">
-          <MyAvatar name={profile.nickname} size={96} />
+          <MyAvatar name={profile.nickname} size={96} imageUrl={profile.profileImageUrl} />
           <Text weight="bold" className="text-lg leading-7">
             {profile.nickname}
           </Text>

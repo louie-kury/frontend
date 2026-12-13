@@ -29,8 +29,9 @@ function text(formData: FormData, key: string) {
   return String(formData.get(key) ?? '').trim();
 }
 
+const currentSession = cache(readApiSession);
 const currentViewer = cache(async (): Promise<ViewerName | null> => {
-  const session = await readApiSession();
+  const session = await currentSession();
   if (!session) return null;
   const profile = await loadProfile(memberGateway, session);
   if (!profile.ok || !profile.profile) {
@@ -42,14 +43,33 @@ const currentViewer = cache(async (): Promise<ViewerName | null> => {
   };
 });
 
-export async function loadCommunityPage(q?: string) {
-  const viewer = await currentViewer();
-  return loadCommunityFeed(boardGateway, { q, accountId: viewer?.accountId }, viewer);
+export async function loadCommunityPage(q?: string, page?: number) {
+  if (page !== undefined && (!Number.isSafeInteger(page) || page < 0)) {
+    return { ok: false as const, message: '잘못된 페이지입니다.' };
+  }
+  const [session, viewer] = await Promise.all([currentSession(), currentViewer()]);
+  return loadCommunityFeed(boardGateway, { q, page, session }, viewer);
 }
 
 export async function loadCommunityDetail(postId: string) {
-  const viewer = await currentViewer();
-  return loadCommunityPost(boardGateway, postId, viewer?.accountId, viewer);
+  const [session, viewer] = await Promise.all([currentSession(), currentViewer()]);
+  return loadCommunityPost(boardGateway, postId, session, viewer);
+}
+
+function refreshPostCounts(postId: string) {
+  revalidatePath('/community');
+  revalidatePath(`/community/${postId}`);
+}
+
+export async function setCommunityPostLike(postId: string, liked: boolean, requestId: string) {
+  if (!uuid.test(postId) || !uuid.test(requestId) || typeof liked !== 'boolean') {
+    return { ok: false as const, message: '좋아요 요청을 확인해 주세요.' };
+  }
+  const session = await readApiSession();
+  if (!session) return { ok: false as const, message: '로그인 후 좋아요를 누를 수 있습니다.' };
+  const result = await boardGateway.setPostLike(session, postId, liked, requestId);
+  if (result.ok) refreshPostCounts(postId);
+  return result;
 }
 
 export async function loadWriteCategories() {
@@ -142,14 +162,26 @@ export async function updateCommunityPost(formData: FormData) {
     redirect(`/login?callbackUrl=${encodeURIComponent(back)}`);
   }
   const viewer = await currentViewer();
+  const mediaIds = formData.has('mediaChanged')
+    ? formData.getAll('mediaIds').map(String)
+    : undefined;
+  if (
+    mediaIds &&
+    (mediaIds.length > 5 ||
+      new Set(mediaIds).size !== mediaIds.length ||
+      mediaIds.some((id) => !uuid.test(id)))
+  ) {
+    redirect(`${back}?error=media`);
+  }
   const updated = await reviseCommunityPost(
     boardGateway,
     session,
     id,
-    { title, content: body },
+    { title, content: body, mediaIds },
     viewer,
   );
   if (!updated.ok) {
+    if (mediaIds) redirect(`${back}?error=media`);
     redirect(`${back}?error=failed`);
   }
   revalidatePath('/community');

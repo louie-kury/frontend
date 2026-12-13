@@ -23,6 +23,7 @@ type PostDto = {
   createdAt?: string;
   updatedAt?: string | null;
   likeCount?: number;
+  likedByMe?: boolean | null;
   commentCount?: number;
   author?: unknown;
   category?: NamedCategory | null;
@@ -196,6 +197,7 @@ function mapPost(
     at: formatPostedAt(dto.createdAt ?? ''),
     edited: Boolean(dto.updatedAt),
     likes: dto.likeCount ?? 0,
+    likedByMe: dto.likedByMe ?? null,
     comments: dto.commentCount ?? 0,
     images: pictures.cover,
     profileImage: pictures.profile,
@@ -235,12 +237,13 @@ async function boardId(name: string) {
 
 async function listPosts(boardUuid: string, query: BoardQuery) {
   const response = await springFetch.get<unknown>(matchApiUrl.board.posts, {
+    ...(query.session && bearer(query.session.token)),
     params: {
       boardUuid,
       q: query.q || undefined,
       authorUuid: query.authorId || undefined,
-      page: 0,
-      size: 50,
+      page: query.page ?? 0,
+      size: query.page === undefined ? 50 : 10,
       sort: 'latest',
     },
   });
@@ -254,9 +257,21 @@ async function listPosts(boardUuid: string, query: BoardQuery) {
     dtos.flatMap((item) => (item.postUuid ? [item.postUuid] : [])),
   );
   const items = dtos
-    .map((item) => mapPost(item, query.accountId ?? '', '', images.get(item.postUuid ?? '') ?? []))
+    .map((item) =>
+      mapPost(item, query.session?.accountId ?? '', '', images.get(item.postUuid ?? '') ?? []),
+    )
     .filter((item): item is CommunityPostView => Boolean(item));
-  return { ok: true as const, items };
+  const data = response.data;
+  const meta = data && typeof data === 'object' ? data : {};
+  return {
+    ok: true as const,
+    items,
+    nextPage: 'hasNext' in meta && meta.hasNext === true ? (query.page ?? 0) + 1 : null,
+    total:
+      'totalElements' in meta && typeof meta.totalElements === 'number'
+        ? meta.totalElements
+        : undefined,
+  };
 }
 
 async function listCommunity(query: BoardQuery) {
@@ -265,8 +280,11 @@ async function listCommunity(query: BoardQuery) {
   return listPosts(board.boardUuid, query);
 }
 
-async function readPost(postId: string, accountId = '') {
-  const response = await springFetch.get<PostDto>(matchApiUrl.board.post(postId));
+async function readPost(postId: string, session?: ApiSession | null) {
+  const response = await springFetch.get<PostDto>(
+    matchApiUrl.board.post(postId),
+    session ? bearer(session.token) : undefined,
+  );
   if (!response.success) {
     if (response.code === 404) return { ok: true as const, items: null };
     return { ok: false as const, message: response.message || '게시글을 불러오지 못했습니다.' };
@@ -277,7 +295,7 @@ async function readPost(postId: string, accountId = '') {
     ok: true as const,
     items: mapPost(
       response.data,
-      accountId,
+      session?.accountId ?? '',
       response.data.content,
       images.get(response.data.postUuid ?? '') ?? [],
     ),
@@ -328,11 +346,11 @@ async function createPost(session: ApiSession, input: NewPost) {
 async function updatePost(
   session: ApiSession,
   postId: string,
-  input: { title: string; content: string },
+  input: { title: string; content: string; mediaIds?: string[] },
 ) {
   const response = await springFetch.patch<PostDto>(
     matchApiUrl.board.post(postId),
-    { title: input.title, content: input.content },
+    { title: input.title, content: input.content, mediaIds: input.mediaIds },
     bearer(session.token),
   );
   const post = response.data
@@ -396,10 +414,19 @@ async function listMine(session: ApiSession) {
       message: '계정 정보를 확인할 수 없어 내 글을 불러오지 못했습니다.',
     };
   }
-  return listCommunity({ accountId: session.accountId, authorId: session.accountId });
+  return listCommunity({ session, authorId: session.accountId });
 }
 
 export const springBoardAdapter: BoardPort = {
+  async setPostLike(session, postId, liked, requestId) {
+    const send = liked ? springFetch.put : springFetch.delete;
+    const response = await send(matchApiUrl.board.like(postId), undefined, {
+      headers: { ...bearer(session.token).headers, 'Idempotency-Key': requestId },
+    });
+    return response.success
+      ? { ok: true, items: null }
+      : { ok: false, message: response.message || '좋아요를 반영하지 못했습니다.' };
+  },
   listCommunity,
   readPost,
   listCategories,

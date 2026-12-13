@@ -24,6 +24,7 @@ export const matchApiUrl = {
       `/board-service/api/categories/${encodeURIComponent(categoryUuid)}`,
     posts: '/board-service/api/posts',
     post: (postUuid: string) => `/board-service/api/posts/${encodeURIComponent(postUuid)}`,
+    like: (postUuid: string) => `/board-service/api/posts/${encodeURIComponent(postUuid)}/like`,
   },
   comment: {
     comments: (postUuid: string) =>

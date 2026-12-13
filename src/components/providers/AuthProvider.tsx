@@ -24,6 +24,7 @@ type AuthContextValue = {
   isLoggedIn: boolean;
   hasApiSession: boolean;
   user: AuthViewer | null;
+  authenticatedProfileImageUrl: string;
   clearSession: () => void;
   setProfileImage: (url: string) => void;
 };
@@ -33,6 +34,7 @@ const AuthContext = createContext<AuthContextValue>({
   isLoggedIn: false,
   hasApiSession: false,
   user: null,
+  authenticatedProfileImageUrl: '',
   clearSession: () => {},
   setProfileImage: () => {},
 });
@@ -68,6 +70,7 @@ export function AuthProvider({
     isLoggedIn: Boolean(activeSession),
     hasApiSession: Boolean(activeSession) && hasApiSession,
     user: viewer,
+    authenticatedProfileImageUrl: activeSession ? (user?.profileImageUrl ?? '') : '',
     clearSession: () => setHiddenSession(sessionKey),
     setProfileImage,
   };

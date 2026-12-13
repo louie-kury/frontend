@@ -1,12 +1,13 @@
 'use client';
 
-import { useMemo, useState, useTransition } from 'react';
+import { useCallback, useEffect, useRef, useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { communityFeedPlaceholder, type BoardPost } from '@/domains/board/domain/catalog';
-import { communityFeedImage } from '@/domains/board/domain/feed';
-import { deleteCommunityPost } from '@/domains/board/interface/actions';
+import { communityFeedImage, toBoardPost } from '@/domains/board/domain/feed';
+import { deleteCommunityPost, loadCommunityPage } from '@/domains/board/interface/actions';
 import { BoardAuthorCard } from '@/components/molecules/board-author-card';
+import { CommunityPostLike } from '@/components/molecules/community-post-like';
 import { toggleBoardLike, useBoardLikes } from '@/components/molecules/board-likes';
 import { BottomDrawer } from '@/components/molecules/bottom-drawer';
 import { MyConfirm } from '@/components/molecules/my-confirm';
@@ -23,12 +24,16 @@ const notices: Record<string, string> = {
 export function CommunityList({
   notice,
   keyword = '',
-  posts,
+  posts: initialPosts,
+  initialNextPage = null,
+  total,
   error = '',
 }: {
   notice?: string;
   keyword?: string;
   posts: BoardPost[];
+  initialNextPage?: number | null;
+  total?: number;
   error?: string;
 }) {
   const router = useRouter();
@@ -41,6 +46,54 @@ export function CommunityList({
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [removed, setRemoved] = useState<string[]>([]);
   const [actionError, setActionError] = useState('');
+  const [extra, setExtra] = useState<BoardPost[]>([]);
+  const [nextPage, setNextPage] = useState(initialNextPage);
+  const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle');
+  const sentinel = useRef<HTMLButtonElement>(null);
+  const pending = useRef(false);
+  const posts = useMemo(() => {
+    const seen = new Set(initialPosts.map((post) => post.id));
+    return [
+      ...initialPosts,
+      ...extra.filter((post) => {
+        if (seen.has(post.id)) return false;
+        seen.add(post.id);
+        return true;
+      }),
+    ];
+  }, [initialPosts, extra]);
+
+  const loadMore = useCallback(async () => {
+    if (pending.current || nextPage === null) return;
+    pending.current = true;
+    setStatus('loading');
+    try {
+      const result = await loadCommunityPage(keyword, nextPage);
+      if (!result.ok) throw new Error(result.message);
+      const batch = result.items.map(toBoardPost);
+      setExtra((previous) => [...previous, ...batch]);
+      setNextPage(result.nextPage ?? null);
+      setStatus('idle');
+    } catch {
+      setStatus('error');
+    } finally {
+      pending.current = false;
+    }
+  }, [keyword, nextPage]);
+
+  useEffect(() => {
+    const target = sentinel.current;
+    if (!target || status !== 'idle' || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) void loadMore();
+      },
+      { root: target.parentElement, rootMargin: '0px 0px 300px' },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [loadMore, status]);
+
   const categories = useMemo(
     () => [
       '전체',
@@ -102,7 +155,10 @@ export function CommunityList({
           </form>
           <div className="flex items-center justify-between gap-3">
             <Text size="caption" tone="muted">
-              {items.length}개의 글
+              {category === '전체' && total !== undefined
+                ? Math.max(0, total - removed.length)
+                : items.length}
+              개의 글
             </Text>
             <span className="flex items-center gap-3">
               <Link
@@ -135,7 +191,6 @@ export function CommunityList({
       ) : (
         <div>
           {items.map((post) => {
-            const pressed = Boolean(likes[`post:${post.id}`]);
             const name = post.authorName || '알 수 없는 사용자';
             const cover = post.images?.map((src) => src.trim()).find(Boolean) ?? '';
             const pet = post.petImage?.trim() ?? '';
@@ -195,14 +250,12 @@ export function CommunityList({
                   <FeedPhoto src={photo} />
                 </Link>
                 <div className="mt-2.5 flex items-center gap-4">
-                  <button
-                    type="button"
-                    aria-pressed={pressed}
-                    onClick={() => toggleBoardLike(`post:${post.id}`)}
-                    className={textClass({ size: 'caption', tone: pressed ? 'accent' : 'muted' })}
-                  >
-                    좋아요 {post.likes}
-                  </button>
+                  <CommunityPostLike
+                    key={String(post.likedByMe)}
+                    postId={post.id}
+                    count={post.likes}
+                    likedByMe={post.likedByMe ?? null}
+                  />
                   <Link
                     href={`/community/${post.id}`}
                     className={textClass({ size: 'caption', tone: 'muted' })}
@@ -221,6 +274,22 @@ export function CommunityList({
             );
           })}
         </div>
+      )}
+      {nextPage !== null && (
+        <button
+          ref={sentinel}
+          type="button"
+          onClick={loadMore}
+          disabled={status === 'loading'}
+          className="w-full shrink-0 py-4 text-sm text-[#76555d]"
+          aria-live="polite"
+        >
+          {status === 'loading'
+            ? '불러오는 중…'
+            : status === 'error'
+              ? '불러오지 못했습니다. 다시 시도'
+              : '더 보기'}
+        </button>
       )}
       <BottomDrawer
         open={Boolean(author) && !postsOpen}

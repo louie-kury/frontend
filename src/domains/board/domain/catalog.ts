@@ -41,6 +41,7 @@ export type BoardPost = {
   at: string;
   edited?: boolean;
   likes: number;
+  likedByMe?: boolean | null;
   comments: number;
   image?: boolean;
   images?: string[];

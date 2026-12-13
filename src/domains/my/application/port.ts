@@ -1,12 +1,13 @@
 import type { MyPet, PetBreedOption, PetSpeciesOption } from '@/domains/my/domain/catalog';
 import type { ApiSession } from '@/lib/apiSession';
-import type { AccountChanges } from '@/domains/my/domain/profileChanges';
+import type { AccountChanges, MemberChanges } from '@/domains/my/domain/profileChanges';
 
 export type ProfileSnapshot = {
   accountId: string;
   nickname: string;
   statusMessage: string;
   profileImageUrl: string;
+  profileMediaId?: string;
 };
 
 export type AccountSnapshot = {
@@ -47,10 +48,13 @@ export type MemberPort = {
   readProfile(
     session: ApiSession,
   ): Promise<{ ok: true; profile: ProfileSnapshot | null } | { ok: false; message: string }>;
-  updateNickname(
+  updateProfile(
     session: ApiSession,
-    nickname: string,
-  ): Promise<{ ok: true; profile: ProfileSnapshot } | { ok: false; message: string }>;
+    changes: MemberChanges,
+  ): Promise<
+    | { ok: true; profile: ProfileSnapshot }
+    | { ok: false; message: string; outcomeUnknown?: boolean }
+  >;
 };
 
 export type PetPort = {

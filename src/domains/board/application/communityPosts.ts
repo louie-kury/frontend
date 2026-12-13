@@ -9,16 +9,16 @@ export async function loadCommunityFeed(
 ) {
   const result = await port.listCommunity(query);
   if (!result.ok) return result;
-  return { ok: true as const, items: result.items.map((item) => withOwnNickname(item, viewer)) };
+  return { ...result, items: result.items.map((item) => withOwnNickname(item, viewer)) };
 }
 
 export async function loadCommunityPost(
   port: BoardPort,
   postId: string,
-  accountId?: string,
+  session?: ApiSession | null,
   viewer?: ViewerName | null,
 ) {
-  const result = await port.readPost(postId, accountId);
+  const result = await port.readPost(postId, session);
   if (!result.ok || !result.items) return result;
   return { ok: true as const, items: withOwnNickname(result.items, viewer) };
 }
@@ -35,7 +35,7 @@ export async function reviseCommunityPost(
   port: BoardPort,
   session: ApiSession,
   postId: string,
-  input: { title: string; content: string },
+  input: { title: string; content: string; mediaIds?: string[] },
   viewer?: ViewerName | null,
 ) {
   const result = await port.updatePost(session, postId, input);
