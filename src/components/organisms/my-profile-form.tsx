@@ -258,7 +258,7 @@ export function MyProfileForm({
               onChange={(event) => updateDraft('name', event.target.value)}
               disabled={!account}
               aria-invalid={Boolean(fieldErrors.name)}
-              aria-describedby={`name-help ${fieldErrors.name ? 'profile-name-error' : ''}`}
+              aria-describedby={fieldErrors.name ? 'profile-name-error' : 'name-help'}
               placeholder={placeholder}
               className={`${signupInputClass} aria-invalid:border-[#c4513a]`}
             />
@@ -266,10 +266,11 @@ export function MyProfileForm({
               <Text id="profile-name-error" size="caption" tone="danger">
                 {fieldErrors.name}
               </Text>
-            ) : null}
-            <Text id="name-help" size="caption" tone="muted">
-              앞뒤 공백을 제외하고 공백 없이 2~50자로 입력해 주세요.
-            </Text>
+            ) : (
+              <Text id="name-help" size="caption" tone="muted">
+                앞뒤 공백을 제외하고 공백 없이 2~50자로 입력해 주세요.
+              </Text>
+            )}
           </section>
           <section className="flex flex-col gap-3">
             <h2 className={titleClass}>닉네임</h2>
@@ -300,7 +301,9 @@ export function MyProfileForm({
               disabled={!account}
               inputMode="tel"
               aria-invalid={Boolean(fieldErrors.phoneNumber)}
-              aria-describedby={`phone-help ${fieldErrors.phoneNumber ? 'profile-phoneNumber-error' : ''}`}
+              aria-describedby={
+                fieldErrors.phoneNumber ? 'profile-phoneNumber-error' : 'phone-help'
+              }
               placeholder={placeholder}
               className={`${signupInputClass} aria-invalid:border-[#c4513a]`}
             />
@@ -308,10 +311,11 @@ export function MyProfileForm({
               <Text id="profile-phoneNumber-error" size="caption" tone="danger">
                 {fieldErrors.phoneNumber}
               </Text>
-            ) : null}
-            <Text id="phone-help" size="caption" tone="muted">
-              010으로 시작하는 숫자 11자리입니다. 등록된 연락처는 삭제할 수 없습니다.
-            </Text>
+            ) : (
+              <Text id="phone-help" size="caption" tone="muted">
+                010으로 시작하는 숫자 11자리입니다. 등록된 연락처는 삭제할 수 없습니다.
+              </Text>
+            )}
           </section>
           <section className="flex flex-col gap-3">
             <h2 className={titleClass}>주소</h2>
@@ -322,7 +326,7 @@ export function MyProfileForm({
               onChange={(event) => updateDraft('address', event.target.value)}
               disabled={!account}
               aria-invalid={Boolean(fieldErrors.address)}
-              aria-describedby={`address-help ${fieldErrors.address ? 'profile-address-error' : ''}`}
+              aria-describedby={fieldErrors.address ? 'profile-address-error' : 'address-help'}
               placeholder={placeholder}
               className={`${signupInputClass} aria-invalid:border-[#c4513a]`}
             />
@@ -330,10 +334,11 @@ export function MyProfileForm({
               <Text id="profile-address-error" size="caption" tone="danger">
                 {fieldErrors.address}
               </Text>
-            ) : null}
-            <Text id="address-help" size="caption" tone="muted">
-              주소는 1~255자입니다. 등록된 주소는 삭제할 수 없습니다.
-            </Text>
+            ) : (
+              <Text id="address-help" size="caption" tone="muted">
+                주소는 1~255자입니다. 등록된 주소는 삭제할 수 없습니다.
+              </Text>
+            )}
           </section>
           <section className="flex flex-col gap-3">
             <h2 className={titleClass}>이메일</h2>
