@@ -68,6 +68,8 @@ export function MyProfileForm({
     nickname,
   });
   const [draft, setDraft] = useState(baseline);
+  const changes = changedProfile(draft, baseline);
+  const hasChanges = Object.keys(changes.account).length > 0 || changes.nickname !== undefined;
   const [confirm, setConfirm] = useState(false);
   const [open, setOpen] = useState(myProfile.profilePublic);
   const [preview, setPreview] = useState('');
@@ -97,8 +99,7 @@ export function MyProfileForm({
       input?.focus({ preventScroll: true });
       return;
     }
-    const changes = parsed.data;
-    if (!Object.keys(changes.account).length && changes.nickname === undefined) {
+    if (!hasChanges) {
       setSaveMessage('변경된 정보가 없습니다.');
       return;
     }
@@ -201,7 +202,7 @@ export function MyProfileForm({
           <button
             type="button"
             className={myPrimaryClass}
-            disabled={pending}
+            disabled={pending || !hasChanges}
             onClick={() => {
               if (validateChanges()) setConfirm(true);
             }}
