@@ -64,10 +64,8 @@ export function MyProfileForm({
     setDraft((current) => ({ ...current, [field]: value }));
   }
 
-  async function onSave(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function validateChanges() {
     if (submitting.current) return;
-    setConfirm(false);
     const changes = changedProfile(draft, baseline);
     const parsed = profileChangesSchema.safeParse(changes);
     if (!parsed.success) {
@@ -78,10 +76,19 @@ export function MyProfileForm({
       setSaveMessage('변경된 정보가 없습니다.');
       return;
     }
-    submitting.current = true;
     setSaveMessage('');
+    return parsed.data;
+  }
+
+  async function onSave(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting.current) return;
+    setConfirm(false);
+    const changes = validateChanges();
+    if (!changes) return;
+    submitting.current = true;
     try {
-      const result = await saveProfile(parsed.data);
+      const result = await saveProfile(changes);
       const saved = {
         ...baseline,
         ...(result.account
@@ -155,14 +162,27 @@ export function MyProfileForm({
     <MyScreen
       title="내 정보 수정"
       footer={
-        <button
-          type="button"
-          className={myPrimaryClass}
-          disabled={pending}
-          onClick={() => setConfirm(true)}
-        >
-          {pending ? '저장 중…' : '저장'}
-        </button>
+        <>
+          <Text
+            id="profile-save-message"
+            role="status"
+            aria-live="polite"
+            size="caption"
+            className={saveMessage ? 'mb-3' : ''}
+          >
+            {saveMessage}
+          </Text>
+          <button
+            type="button"
+            className={myPrimaryClass}
+            disabled={pending}
+            onClick={() => {
+              if (validateChanges()) setConfirm(true);
+            }}
+          >
+            {pending ? '저장 중…' : '저장'}
+          </button>
+        </>
       }
     >
       <ScreenForm
@@ -313,9 +333,6 @@ export function MyProfileForm({
             </Text>
           ) : null}
         </fieldset>
-        <Text id="profile-save-message" role="status" aria-live="polite">
-          {saveMessage}
-        </Text>
         <button type="submit" className="hidden" />
       </ScreenForm>
       <MyConfirm

@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { isValidElement } from 'react';
 import { transpileModule, ModuleKind, JsxEmit } from 'typescript';
 import type { ProfileSaveResult } from '@/domains/my/application/saveProfileChanges';
+import type { AccountSnapshot } from '@/domains/my/application/port';
 import * as profileChanges from '@/domains/my/domain/profileChanges';
 
 const require = createRequire(import.meta.url);
@@ -23,7 +24,10 @@ const account = {
 };
 
 // 기존 화면 테스트처럼 실제 TSX를 실행하고, Hook 상태와 외부 의존성만 대체한다.
-function formHarness(save: (input: unknown) => Promise<ProfileSaveResult>) {
+function formHarness(
+  save: (input: unknown) => Promise<ProfileSaveResult>,
+  initialAccount: AccountSnapshot = account,
+) {
   const slots: unknown[] = [];
   let cursor = 0;
   const routes: string[] = [];
@@ -84,9 +88,12 @@ function formHarness(save: (input: unknown) => Promise<ProfileSaveResult>) {
   );
   function render() {
     cursor = 0;
-    return output.exports.MyProfileForm({ account, nickname: '기존닉네임' });
+    return output.exports.MyProfileForm({ account: initialAccount, nickname: '기존닉네임' });
   }
-  function find(predicate: (type: unknown, props: Record<string, unknown>) => boolean) {
+  function find(
+    predicate: (type: unknown, props: Record<string, unknown>) => boolean,
+    root = render(),
+  ) {
     let found: Record<string, unknown> | undefined;
     function visit(node: unknown) {
       if (Array.isArray(node)) {
@@ -98,7 +105,7 @@ function formHarness(save: (input: unknown) => Promise<ProfileSaveResult>) {
       visit(node.props.children);
       visit(node.props.footer);
     }
-    visit(render());
+    visit(root);
     assert.ok(found);
     return found;
   }
@@ -106,6 +113,17 @@ function formHarness(save: (input: unknown) => Promise<ProfileSaveResult>) {
     routes,
     field: (name: string) => find((_type, props) => props.name === name),
     message: () => find((_type, props) => props.id === 'profile-save-message').children,
+    footerMessage: () =>
+      find(
+        (_type, props) => props.id === 'profile-save-message',
+        find((type) => type === 'main').footer,
+      ).children,
+    confirmationOpen: () => find((type) => type === 'confirm').open,
+    pressSave() {
+      const handler = find((type) => type === 'button', find((type) => type === 'main').footer)
+        .onClick as () => void;
+      handler();
+    },
     disabled: () => find((type) => type === 'fieldset').disabled,
     change(name: string, value: string) {
       const handler = this.field(name).onChange as (event: { target: { value: string } }) => void;
@@ -119,6 +137,39 @@ function formHarness(save: (input: unknown) => Promise<ProfileSaveResult>) {
     },
   };
 }
+
+test('빈 값과 12자리 연락처는 저장 버튼을 누르면 확인창 대신 고정 푸터에 오류를 표시한다', () => {
+  const registered = { ...account, phoneNumber: '01012345678', address: '기존 주소' };
+  for (const [field, value, expected] of [
+    ['name', '', /성명/],
+    ['nickname', '', /닉네임/],
+    ['phoneNumber', '', /숫자 11자리/],
+    ['address', '', /주소/],
+    ['phoneNumber', '010123456789', /숫자 11자리/],
+  ] as const) {
+    const form = formHarness(async () => {
+      throw new Error('잘못된 입력은 저장하지 않습니다.');
+    }, registered);
+    form.change(field, value);
+    form.pressSave();
+    assert.match(String(form.footerMessage()), expected);
+    assert.equal(form.confirmationOpen(), false);
+    assert.equal(form.field(field).value, value);
+  }
+});
+
+test('입력을 고치면 이전 안내를 지우고 저장 확인창을 연다', () => {
+  const form = formHarness(async () => {
+    throw new Error('확인 전에는 저장하지 않습니다.');
+  });
+  form.change('phoneNumber', '010123456789');
+  form.pressSave();
+  assert.match(String(form.footerMessage()), /숫자 11자리/);
+  form.change('phoneNumber', '01012345678');
+  form.pressSave();
+  assert.equal(form.footerMessage(), '');
+  assert.equal(form.confirmationOpen(), true);
+});
 
 test('화면은 변경 없음·입력 오류에서 서버를 호출하지 않고 입력을 유지한다', async () => {
   const form = formHarness(async () => {
