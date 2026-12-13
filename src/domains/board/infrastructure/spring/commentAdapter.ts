@@ -50,6 +50,7 @@ function toComment(
     mine: Boolean(
       session?.accountId && session.accountId === (dto.authorUuid ?? dto.author?.memberUuid),
     ),
+    deleted: dto.deleted,
     body: dto.deleted ? '삭제된 댓글입니다.' : (dto.content ?? ''),
     at: formatPostedAt(dto.createdAt),
     likes: dto.likeCount,

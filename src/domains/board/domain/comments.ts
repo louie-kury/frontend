@@ -4,6 +4,7 @@ export type CommunityComment = {
   authorName: string;
   authorPhoto?: string;
   mine: boolean;
+  deleted: boolean;
   body: string;
   at: string;
   likes: number;

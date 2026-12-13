@@ -186,6 +186,7 @@ function mapPost(
   return {
     id: dto.postUuid,
     authorId: author.id,
+    authorMemberUuid: textOf(bag(dto.author), ['memberUuid']),
     authorName: author.name || '알 수 없는 사용자',
     mine: sameAccount,
     category: dto.category?.name ?? '',

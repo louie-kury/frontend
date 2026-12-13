@@ -123,6 +123,7 @@ export const myMenuGroups = [
       { href: '/notices', label: '공지사항' },
       { href: '/my/posts', label: '내가 쓴 글' },
       { href: '/my/likes', label: '관심 콘텐츠' },
+      { href: '/my/reports', label: '신고 내역' },
     ],
   },
   {
