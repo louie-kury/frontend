@@ -2,6 +2,7 @@ import { unstable_rethrow } from 'next/navigation';
 import { connection } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { AuthProvider, type AuthViewer } from '@/components/providers/AuthProvider';
+import { NotificationProvider } from '@/components/providers/NotificationProvider';
 import { authOptions } from '@/lib/authOptions';
 import { verifyAccessToken } from '@/lib/accessJwt';
 
@@ -9,14 +10,18 @@ export default async function AuthShell({ children }: { children: React.ReactNod
   await connection();
   const session = await shellSession();
   return (
-    <AuthProvider accessToken={session.accessToken} user={session.user}>
-      {children}
+    <AuthProvider
+      accessToken={session.accessToken}
+      hasApiSession={session.hasApiSession}
+      user={session.user}
+    >
+      <NotificationProvider>{children}</NotificationProvider>
     </AuthProvider>
   );
 }
 
 async function shellSession() {
-  const empty = { accessToken: null, user: null };
+  const empty = { accessToken: null, hasApiSession: false, user: null };
   if (!process.env.NEXTAUTH_SECRET && !process.env.AUTH_SECRET) {
     return empty;
   }
@@ -34,7 +39,7 @@ async function shellSession() {
           profileImageUrl: account.profileImageUrl ?? '',
         }
       : null;
-    return { accessToken, user };
+    return { accessToken, hasApiSession: Boolean(session?.springAccessToken), user };
   } catch (error) {
     unstable_rethrow(error);
     return empty;

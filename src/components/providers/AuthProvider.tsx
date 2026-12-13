@@ -22,6 +22,7 @@ function subscribeStoredPhoto(onChange: () => void) {
 type AuthContextValue = {
   accessToken: string | null;
   isLoggedIn: boolean;
+  hasApiSession: boolean;
   user: AuthViewer | null;
   clearSession: () => void;
   setProfileImage: (url: string) => void;
@@ -30,6 +31,7 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue>({
   accessToken: null,
   isLoggedIn: false,
+  hasApiSession: false,
   user: null,
   clearSession: () => {},
   setProfileImage: () => {},
@@ -37,10 +39,12 @@ const AuthContext = createContext<AuthContextValue>({
 
 export function AuthProvider({
   accessToken,
+  hasApiSession,
   user,
   children,
 }: {
   accessToken: string | null;
+  hasApiSession: boolean;
   user: AuthViewer | null;
   children: React.ReactNode;
 }) {
@@ -62,6 +66,7 @@ export function AuthProvider({
   const value = {
     accessToken: activeToken,
     isLoggedIn: Boolean(activeToken),
+    hasApiSession: Boolean(activeToken) && hasApiSession,
     user: viewer,
     clearSession: () => setHiddenToken(accessToken),
     setProfileImage,

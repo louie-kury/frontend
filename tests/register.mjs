@@ -7,8 +7,8 @@ registerHooks({
     if (specifier.startsWith('@/')) {
       return nextResolve(new URL(`${specifier.slice(2)}.ts`, sourceRoot).href, context);
     }
-    if (specifier === 'next/navigation') {
-      return nextResolve('next/navigation.js', context);
+    if (specifier === 'next/navigation' || specifier === 'next/headers') {
+      return nextResolve(`${specifier}.js`, context);
     }
     return nextResolve(specifier, context);
   },

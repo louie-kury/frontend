@@ -17,6 +17,7 @@ export function LoginForm() {
   const [state, formAction] = useActionState(loginFromForm, initialLoginState);
 
   async function loginFromForm(current: LoginFormState, formData: FormData) {
+    const callbackUrl = new URLSearchParams(window.location.search).get('callbackUrl');
     const checked = await submitLogin(current, formData);
     if (!checked.accepted) {
       return checked;
@@ -35,7 +36,7 @@ export function LoginForm() {
         accepted: false,
       };
     }
-    const next = await consumeReturnPath();
+    const next = await consumeReturnPath(callbackUrl);
     router.replace(next);
     router.refresh();
     return { fieldError: '', accepted: true };
