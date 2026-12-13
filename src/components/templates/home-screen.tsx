@@ -79,12 +79,12 @@ function EmptyRegisteredPets({ message }: { message: string }) {
             <>
               등록된 반려동물이
               <br />
-              아직 없어요
+              없습니다.
             </>
           )}
         </h1>
         <p className="text-sm leading-[1.45] text-white">
-          {message || '이름과 사진을 등록하면 메인에서 바로 볼 수 있어요.'}
+          {message || '반려동물을 등록해 주세요.'}
         </p>
         <Link
           href="/my/pets/new"
