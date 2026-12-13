@@ -24,6 +24,12 @@ export const matchApiUrl = {
     posts: '/board-service/api/posts',
     post: (postUuid: string) => `/board-service/api/posts/${encodeURIComponent(postUuid)}`,
   },
+  comment: {
+    comments: (postUuid: string) =>
+      `/comment-service/api/posts/${encodeURIComponent(postUuid)}/comments`,
+    replies: (commentUuid: string) =>
+      `/comment-service/api/comments/${encodeURIComponent(commentUuid)}/replies`,
+  },
   media: {
     media: '/media-service/api/media',
     uploads: '/media-service/api/media/uploads',

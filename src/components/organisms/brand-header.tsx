@@ -2,13 +2,16 @@
 
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
+import { Bell } from 'lucide-react';
 import { signOut } from 'next-auth/react';
 import { IconImage } from '@/components/atoms/icon-image';
 import { LogoutConfirm } from '@/components/molecules/logout-confirm';
 import { useAuth } from '@/components/providers/AuthProvider';
+import { useNotifications } from '@/components/providers/NotificationProvider';
 
 export function BrandHeader({ tone = 'light' }: { tone?: 'light' | 'dark' }) {
   const { isLoggedIn, clearSession } = useAuth();
+  const { unreadCount } = useNotifications();
   const [confirming, setConfirming] = useState(false);
   const [loggingOut, startLogout] = useTransition();
   const text = tone === 'light' ? 'text-white' : 'text-[#4e3b3d]';
@@ -37,6 +40,20 @@ export function BrandHeader({ tone = 'light' }: { tone?: 'light' | 'dark' }) {
           로그인
         </Link>
       )}
+      {isLoggedIn ? (
+        <Link
+          href="/my/notifications"
+          aria-label={unreadCount ? `알림함, 미읽음 ${unreadCount}개` : '알림함'}
+          className={`relative flex size-8 shrink-0 items-center justify-center ${text}`}
+        >
+          <Bell size={21} aria-hidden="true" />
+          {unreadCount > 0 ? (
+            <span className="absolute -top-1 -right-1 min-w-4 rounded-full bg-[#c4513a] px-1 text-center text-[10px] font-bold text-white">
+              {unreadCount > 99 ? '99+' : unreadCount}
+            </span>
+          ) : null}
+        </Link>
+      ) : null}
       {isLoggedIn ? (
         <button
           type="button"

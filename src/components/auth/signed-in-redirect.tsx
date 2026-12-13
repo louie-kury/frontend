@@ -7,17 +7,21 @@ import { SESSION_REPLACED_NOTICE } from '@/lib/gatewayAccess';
 import { consumeReturnPath } from '@/lib/returnToAction';
 
 export function SignedInRedirect() {
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, hasApiSession } = useAuth();
   const router = useRouter();
-  const initialLoggedIn = useRef(isLoggedIn);
+  const initialSession = useRef({ isLoggedIn, hasApiSession });
   const started = useRef(false);
 
   useEffect(() => {
-    const notice = new URLSearchParams(window.location.search).get('notice');
-    if (notice === SESSION_REPLACED_NOTICE) {
+    const query = new URLSearchParams(window.location.search);
+    const requestsAccountLogin =
+      window.location.pathname === '/login' &&
+      query.has('callbackUrl') &&
+      !initialSession.current.hasApiSession;
+    if (query.get('notice') === SESSION_REPLACED_NOTICE || requestsAccountLogin) {
       return;
     }
-    if (!initialLoggedIn.current || started.current) {
+    if (!initialSession.current.isLoggedIn || started.current) {
       return;
     }
     started.current = true;

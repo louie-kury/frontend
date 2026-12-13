@@ -1,11 +1,10 @@
 'use client';
 
-import { useMemo, useRef, useState, useTransition } from 'react';
+import { useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   boardAuthor,
-  commentsFor,
   communityFeedPlaceholder,
   type BoardPost,
 } from '@/domains/board/domain/catalog';
@@ -13,9 +12,15 @@ import {
   communityFeedImage,
   toBoardPost,
   type CommunityPostView,
+  type FeedResult,
 } from '@/domains/board/domain/feed';
+import type { CommentPage, CommentSort, CommunityComment } from '@/domains/board/domain/comments';
 import { consultShareId, type ConsultShareDraft } from '@/domains/board/domain/share';
 import { deleteCommunityPost } from '@/domains/board/interface/actions';
+import {
+  loadCommunityComments,
+  saveCommunityComment,
+} from '@/domains/board/interface/commentActions';
 import { BoardAuthorCard } from '@/components/molecules/board-author-card';
 import { shareBoardText } from '@/components/molecules/board-post-card';
 import { toggleBoardLike, useBoardLikes } from '@/components/molecules/board-likes';
@@ -24,18 +29,8 @@ import { BottomDrawer } from '@/components/molecules/bottom-drawer';
 import { MyConfirm } from '@/components/molecules/my-confirm';
 import { ProfileMark } from '@/components/atoms/profile-mark';
 import { BoardScreen } from '@/components/templates/board-screen';
+import { useAuth } from '@/components/providers/AuthProvider';
 import { Text, textClass } from '@/components/ui/type';
-
-type Thread = {
-  id: string;
-  parentId?: string;
-  authorId: string;
-  body: string;
-  at: string;
-  likes: number;
-};
-
-const replyFoldAt = 3;
 
 export function CommunityDetail({
   id,
@@ -43,6 +38,7 @@ export function CommunityDetail({
   shared,
   remote,
   authorPosts = [],
+  initialComments,
   error = '',
 }: {
   id: string;
@@ -50,9 +46,11 @@ export function CommunityDetail({
   shared?: ConsultShareDraft | null;
   remote?: CommunityPostView | null;
   authorPosts?: BoardPost[];
+  initialComments?: FeedResult<CommentPage>;
   error?: string;
 }) {
   const router = useRouter();
+  const { hasApiSession, isLoggedIn } = useAuth();
   const [, startTransition] = useTransition();
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const post = remote ? toBoardPost(remote) : remote === null ? undefined : resolvePost(id, shared);
@@ -69,28 +67,32 @@ export function CommunityDetail({
         }
       : boardAuthor(post.authorId)
     : undefined;
-  const [items, setItems] = useState<Thread[]>(() =>
-    post && !post.authorName && !post.id.startsWith('shared-') ? commentsFor(post.id) : [],
+  const [comments, setComments] = useState<CommentPage>(
+    initialComments?.ok ? initialComments.items : { comments: [], nextPage: null },
   );
+  const [replies, setReplies] = useState<Record<string, CommentPage>>({});
+  const [commentCount, setCommentCount] = useState(post?.comments ?? 0);
+  const [commentError, setCommentError] = useState(
+    initialComments?.ok === false ? initialComments.message : '',
+  );
+  const [publishError, setPublishError] = useState('');
+  const [publishNotice, setPublishNotice] = useState('');
+  const [commentPending, setCommentPending] = useState(false);
+  const commentRequest = useRef(false);
+  const pendingSubmissions = useRef(new Map<string, string>());
   const [deleteError, setDeleteError] = useState('');
-  const [sort, setSort] = useState<'popular' | 'new'>('new');
+  const [sort, setSort] = useState<CommentSort>('latest');
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
-  const [replyTo, setReplyTo] = useState<Thread | null>(null);
+  const [replyTo, setReplyTo] = useState<CommunityComment | null>(null);
   const likes = useBoardLikes();
   const [copied, setCopied] = useState(false);
   const [openReplies, setOpenReplies] = useState<Record<string, boolean>>({});
   const [menu, setMenu] = useState(false);
   const [deletePost, setDeletePost] = useState(false);
-  const [deleteComment, setDeleteComment] = useState<string | null>(null);
   const [authorOpen, setAuthorOpen] = useState(false);
   const [postsOpen, setPostsOpen] = useState(false);
   const [zoom, setZoom] = useState<string | null>(null);
-
-  const roots = useMemo(() => {
-    const list = items.filter((item) => !item.parentId);
-    return sort === 'popular' ? [...list].sort((a, b) => b.likes - a.likes) : list;
-  }, [items, sort]);
 
   if (!post || !writer) {
     return (
@@ -101,7 +103,6 @@ export function CommunityDetail({
   }
 
   const relatedPosts = authorPosts.length > 0 ? authorPosts : [];
-  const replyAuthor = replyTo ? boardAuthor(replyTo.authorId) : undefined;
   const name = post.authorName || writer.name || '알 수 없는 사용자';
   const profileSrc = post.profileImage || writer.photo;
   const gallery = (post.images ?? []).map((src) => src.trim()).filter(Boolean);
@@ -111,7 +112,6 @@ export function CommunityDetail({
   const when = `${post.at}${post.edited ? ' · 수정됨' : ''}`;
   const pressed = Boolean(likes[`post:${post.id}`]);
   const likeCount = post.likes + (pressed ? 1 : 0);
-  const commentCount = items.length || post.comments;
 
   function pinThread() {
     requestAnimationFrame(() => {
@@ -130,35 +130,127 @@ export function CommunityDetail({
     pinThread();
   }
 
-  function beginReply(comment: Thread) {
+  function beginReply(comment: CommunityComment) {
     setReplyTo(comment);
     setFocused(true);
     requestAnimationFrame(() => fieldRef.current?.focus());
     pinThread();
   }
 
+  async function runCommentRequest(task: () => Promise<void>, onError: () => void) {
+    if (commentRequest.current) return;
+    commentRequest.current = true;
+    setCommentPending(true);
+    try {
+      await task();
+    } catch {
+      onError();
+    } finally {
+      commentRequest.current = false;
+      setCommentPending(false);
+    }
+  }
+
+  function loadComments(parentId: string | null, page: number, nextSort = sort) {
+    return runCommentRequest(
+      async () => {
+        setCommentError('');
+        const result = await loadCommunityComments(id, parentId, page, nextSort);
+        if (!result.ok) {
+          setCommentError(result.message);
+          return;
+        }
+        if (parentId) {
+          setReplies((current) => ({
+            ...current,
+            [parentId]: mergeCommentPage(page > 0 ? current[parentId] : undefined, result.items),
+          }));
+          setOpenReplies((current) => ({ ...current, [parentId]: true }));
+          return;
+        }
+        setSort(nextSort);
+        setComments((current) => mergeCommentPage(page > 0 ? current : undefined, result.items));
+      },
+      () => setCommentError('댓글을 불러오지 못했습니다. 다시 시도해 주세요.'),
+    );
+  }
+
+  function toggleReplies(parentId: string) {
+    if (!hasApiSession) {
+      setCommentError('아이디로 로그인하면 답글을 볼 수 있습니다.');
+      return;
+    }
+    if (openReplies[parentId] || replies[parentId]) {
+      setOpenReplies((current) => ({ ...current, [parentId]: !current[parentId] }));
+      return;
+    }
+    void loadComments(parentId, 0);
+  }
+
   function publish() {
     const body = text.trim();
-    if (!body) return;
+    if (!body || !remote || !hasApiSession) return;
     const parentId = replyTo?.id;
-    const rootId = replyTo ? threadRootId(replyTo, items) : undefined;
-    setItems((current) => [
-      ...current,
-      {
-        id: `local-${current.length + 1}`,
-        parentId,
-        authorId: 'snack',
-        body,
-        at: '방금',
-        likes: 0,
+    void runCommentRequest(
+      async () => {
+        setPublishError('');
+        setPublishNotice('');
+        const draft = JSON.stringify([parentId, body]);
+        const requestId = pendingSubmissions.current.get(draft) ?? commentRequestId();
+        pendingSubmissions.current.set(draft, requestId);
+        const result = await saveCommunityComment(id, body, parentId, requestId);
+        if (!result.ok) {
+          setPublishError(result.message);
+          return;
+        }
+
+        const added = result.items;
+        pendingSubmissions.current.delete(draft);
+        setText('');
+        setReplyTo(null);
+        setFocused(false);
+        fieldRef.current?.blur();
+        if (result.commentCount === null) {
+          setPublishError('댓글을 등록했지만 댓글 수를 불러오지 못했습니다.');
+        } else {
+          setCommentCount(result.commentCount);
+        }
+
+        if (parentId) {
+          setComments((current) => increaseReplyCount(current, parentId));
+          setReplies((current) =>
+            Object.fromEntries(
+              Object.entries(current).map(([key, page]) => [
+                key,
+                increaseReplyCount(page, parentId),
+              ]),
+            ),
+          );
+        }
+        const refreshed = await loadCommunityComments(id, parentId ?? null, 0, sort).catch(() => ({
+          ok: false as const,
+          message: '댓글을 불러오지 못했습니다. 다시 시도해 주세요.',
+        }));
+        const latest = refreshed.ok ? refreshed.items : { comments: [], nextPage: null };
+        if (!refreshed.ok) setCommentError(refreshed.message);
+        if (parentId) {
+          setReplies((current) => ({
+            ...current,
+            [parentId]: withAddedComment(refreshed.ok ? latest : current[parentId], added, true),
+          }));
+          setOpenReplies((current) => ({ ...current, [parentId]: true }));
+        } else if (sort === 'latest') {
+          setComments((current) => withAddedComment(refreshed.ok ? latest : current, added, false));
+        } else {
+          if (refreshed.ok) setComments(latest);
+          if (!refreshed.ok || !latest.comments.some((comment) => comment.id === added.id)) {
+            setPublishNotice('댓글을 등록했습니다. 최신순에서 확인할 수 있습니다.');
+          }
+        }
+        pinThread();
       },
-    ]);
-    if (rootId) setOpenReplies((current) => ({ ...current, [rootId]: true }));
-    setText('');
-    setReplyTo(null);
-    setFocused(false);
-    fieldRef.current?.blur();
-    pinThread();
+      () => setPublishError('등록 결과를 확인하지 못했습니다. 새로고침해 댓글을 확인해 주세요.'),
+    );
   }
 
   return (
@@ -167,67 +259,87 @@ export function CommunityDetail({
       backHref="/community"
       notice={notice === 'saved' ? '글을 수정했습니다.' : undefined}
       footer={
-        <div className="border-t border-[#efe4dc] pt-2">
-          {replyTo ? (
-            <div className="mb-2 flex items-center gap-3">
-              <p
-                className={`min-w-0 flex-1 truncate ${textClass({ size: 'caption', tone: 'muted' })}`}
-              >
-                <Text as="span" size="caption" weight="medium">
-                  {replyAuthor?.name ?? '작성자'}
-                </Text>
-                에게 답글
-              </p>
-              <button
-                type="button"
-                aria-label="답글 취소"
-                className={`shrink-0 px-1 ${textClass({ size: 'caption', tone: 'muted' })}`}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => setReplyTo(null)}
-              >
-                취소
-              </button>
-            </div>
-          ) : null}
-          <form
-            className="flex items-end gap-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              publish();
-            }}
+        remote && !hasApiSession ? (
+          <Link
+            href={`/login?callbackUrl=${encodeURIComponent(`/community/${id}`)}`}
+            className={textClass({ tone: 'brand' })}
           >
-            <textarea
-              ref={fieldRef}
-              value={text}
-              rows={focused ? 3 : 1}
-              onChange={(event) => setText(event.target.value)}
-              onFocus={() => {
-                setFocused(true);
-                pinThread();
+            {isLoggedIn
+              ? '아이디로 로그인하면 댓글과 답글을 남길 수 있습니다.'
+              : '로그인하고 댓글 남기기'}
+          </Link>
+        ) : remote ? (
+          <div className="border-t border-[#efe4dc] pt-2">
+            {replyTo ? (
+              <div className="mb-2 flex items-center gap-3">
+                <p
+                  className={`min-w-0 flex-1 truncate ${textClass({ size: 'caption', tone: 'muted' })}`}
+                >
+                  <Text as="span" size="caption" weight="medium">
+                    {replyTo.authorName}
+                  </Text>
+                  에게 답글
+                </p>
+                <button
+                  type="button"
+                  aria-label="답글 취소"
+                  className={`shrink-0 px-1 ${textClass({ size: 'caption', tone: 'muted' })}`}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => setReplyTo(null)}
+                >
+                  취소
+                </button>
+              </div>
+            ) : null}
+            <form
+              className="flex items-end gap-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                publish();
               }}
-              onBlur={() => setFocused(false)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && !event.shiftKey) {
-                  event.preventDefault();
-                  event.currentTarget.form?.requestSubmit();
-                }
-              }}
-              placeholder={replyTo ? '답글을 입력해주세요.' : '댓글을 입력해주세요.'}
-              aria-label={
-                replyTo ? `${replyAuthor?.name ?? '작성자'}에게 답글` : '댓글을 입력해주세요.'
-              }
-              className={`max-h-36 min-h-11 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent py-2.5 outline-none placeholder:text-[#8d7266] ${textClass({ size: 'lead' })}`}
-            />
-            <button
-              type="submit"
-              disabled={!text.trim()}
-              className={`mb-2 shrink-0 px-1 disabled:text-[#e6d8d2] ${textClass({ size: 'body', weight: 'medium' })}`}
-              onMouseDown={(event) => event.preventDefault()}
             >
-              등록
-            </button>
-          </form>
-        </div>
+              <textarea
+                ref={fieldRef}
+                value={text}
+                readOnly={commentPending}
+                rows={focused ? 3 : 1}
+                onChange={(event) => setText(event.target.value)}
+                onFocus={() => {
+                  setFocused(true);
+                  pinThread();
+                }}
+                onBlur={() => setFocused(false)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.shiftKey) {
+                    event.preventDefault();
+                    event.currentTarget.form?.requestSubmit();
+                  }
+                }}
+                placeholder={replyTo ? '답글을 입력해주세요.' : '댓글을 입력해주세요.'}
+                aria-label={replyTo ? `${replyTo.authorName}에게 답글` : '댓글을 입력해주세요.'}
+                className={`max-h-36 min-h-11 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent py-2.5 outline-none placeholder:text-[#8d7266] ${textClass({ size: 'lead' })}`}
+              />
+              <button
+                type="submit"
+                disabled={commentPending || !text.trim()}
+                className={`mb-2 shrink-0 px-1 disabled:text-[#e6d8d2] ${textClass({ size: 'body', weight: 'medium' })}`}
+                onMouseDown={(event) => event.preventDefault()}
+              >
+                등록
+              </button>
+            </form>
+            {publishError ? (
+              <Text role="alert" size="caption" tone="accent">
+                {publishError}
+              </Text>
+            ) : null}
+            {publishNotice ? (
+              <Text role="status" size="caption" tone="muted">
+                {publishNotice}
+              </Text>
+            ) : null}
+          </div>
+        ) : undefined
       }
     >
       <article className="border-b border-[#efe4dc] pb-4">
@@ -330,70 +442,72 @@ export function CommunityDetail({
           </Text>
         ) : null}
       </article>
-      <div className="flex items-center justify-between gap-3" role="group" aria-label="댓글 정렬">
-        <Text size="caption" tone="muted">
-          댓글 {commentCount}
-        </Text>
-        <span className="flex gap-3">
-          <button
-            type="button"
-            aria-pressed={sort === 'new'}
-            onClick={() => setSort('new')}
-            className={textClass({
-              size: 'caption',
-              tone: sort === 'new' ? 'ink' : 'muted',
-              weight: sort === 'new' ? 'medium' : 'regular',
-            })}
+      {remote ? (
+        <>
+          <div
+            className="flex items-center justify-between gap-3"
+            role="group"
+            aria-label="댓글 정렬"
           >
-            최신순
-          </button>
-          <button
-            type="button"
-            aria-pressed={sort === 'popular'}
-            onClick={() => setSort('popular')}
-            className={textClass({
-              size: 'caption',
-              tone: sort === 'popular' ? 'ink' : 'muted',
-              weight: sort === 'popular' ? 'medium' : 'regular',
-            })}
-          >
-            인기순
-          </button>
-        </span>
-      </div>
-      {roots.length === 0 ? (
-        <Text tone="muted" className="py-8 text-center">
-          {post.comments > 0
-            ? `댓글 ${post.comments}개가 있습니다. 댓글 서비스가 응답하지 않아 내용은 표시하지 않습니다.`
-            : '첫 댓글을 남겨 보세요.'}
-        </Text>
-      ) : (
-        <div>
-          {roots.map((comment) => (
-            <CommentBlock
-              key={comment.id}
-              comment={comment}
-              replies={repliesUnder(comment.id, items)}
-              liked={likes}
-              open={repliesOpen(comment.id, repliesUnder(comment.id, items).length, openReplies)}
-              onToggle={() =>
-                setOpenReplies((current) => ({
-                  ...current,
-                  [comment.id]: !repliesOpen(
-                    comment.id,
-                    repliesUnder(comment.id, items).length,
-                    current,
-                  ),
-                }))
-              }
-              onLike={(target) => toggleBoardLike(`comment:${target}`)}
-              onReply={beginReply}
-              onDelete={setDeleteComment}
-              items={items}
-            />
-          ))}
-        </div>
-      )}
+            <Text size="caption" tone="muted">
+              댓글 {commentCount}
+            </Text>
+            <span className="flex gap-3">
+              {(['latest', 'popular'] as const).map((order) => (
+                <button
+                  key={order}
+                  type="button"
+                  aria-pressed={sort === order}
+                  disabled={commentPending}
+                  onClick={() => void loadComments(null, 0, order)}
+                  className={textClass({
+                    size: 'caption',
+                    tone: sort === order ? 'ink' : 'muted',
+                    weight: sort === order ? 'medium' : 'regular',
+                  })}
+                >
+                  {order === 'latest' ? '최신순' : '인기순'}
+                </button>
+              ))}
+            </span>
+          </div>
+          {commentError ? (
+            <Text role="alert" size="caption" tone="accent">
+              {commentError}
+            </Text>
+          ) : null}
+          {comments.comments.length === 0 && !commentError ? (
+            <Text tone="muted" className="py-8 text-center">
+              첫 댓글을 남겨 보세요.
+            </Text>
+          ) : null}
+          <div>
+            {comments.comments.map((comment) => (
+              <CommentBlock
+                key={comment.id}
+                comment={comment}
+                replies={replies}
+                liked={likes}
+                openReplies={openReplies}
+                pending={commentPending}
+                onToggle={toggleReplies}
+                onMore={(parentId, page) => void loadComments(parentId, page)}
+                onReply={hasApiSession ? beginReply : undefined}
+              />
+            ))}
+          </div>
+          {comments.nextPage !== null ? (
+            <button
+              type="button"
+              disabled={commentPending}
+              onClick={() => void loadComments(null, comments.nextPage ?? 0)}
+              className={textClass({ size: 'caption', tone: 'muted' })}
+            >
+              댓글 더 보기
+            </button>
+          ) : null}
+        </>
+      ) : null}
       <BottomDrawer open={menu} title="게시글" onClose={() => setMenu(false)}>
         <Link href={`/community/${post.id}/edit`} className={textClass({ size: 'body' })}>
           수정
@@ -475,20 +589,6 @@ export function CommunityDetail({
           });
         }}
       />
-      <MyConfirm
-        open={Boolean(deleteComment)}
-        title="해당 댓글을 삭제하시겠습니까?"
-        confirmLabel="확인"
-        cancelLabel="취소"
-        onCancel={() => setDeleteComment(null)}
-        onConfirm={() => {
-          if (!deleteComment) return;
-          const gone = subtreeIds(deleteComment, items);
-          setItems((current) => current.filter((item) => !gone.has(item.id)));
-          setDeleteComment(null);
-          if (replyTo && gone.has(replyTo.id)) setReplyTo(null);
-        }}
-      />
       {zoom ? (
         <button
           type="button"
@@ -508,75 +608,102 @@ function CommentBlock({
   comment,
   replies,
   liked,
-  open,
+  openReplies,
+  pending,
   onToggle,
-  onLike,
+  onMore,
   onReply,
-  onDelete,
-  items,
 }: {
-  comment: Thread;
-  replies: Thread[];
+  comment: CommunityComment;
+  replies: Record<string, CommentPage>;
   liked: Record<string, true>;
-  open: boolean;
-  onToggle: () => void;
-  onLike: (id: string) => void;
-  onReply: (comment: Thread) => void;
-  onDelete: (id: string) => void;
-  items: Thread[];
+  openReplies: Record<string, boolean>;
+  pending: boolean;
+  onToggle: (id: string) => void;
+  onMore: (id: string, page: number) => void;
+  onReply?: (comment: CommunityComment) => void;
 }) {
-  const author = boardAuthor(comment.authorId);
-  const folded = replies.length >= replyFoldAt && !open;
+  const page = replies[comment.id];
+  const open = openReplies[comment.id];
+  const likeKey = 'comment:' + comment.id;
+  const toggled = Boolean(liked[likeKey]);
+  const pressed = toggled ? !comment.likedByMe : comment.likedByMe;
+  const likeCount = comment.likes + (toggled ? (pressed ? 1 : -1) : 0);
+  const quiet = textClass({ size: 'caption', tone: 'muted' });
   return (
     <article className="border-b border-[#efe4dc]">
-      <CommentRow
-        comment={comment}
-        authorName={author?.name ?? ''}
-        authorPhoto={author?.photo}
-        mine={author?.mine}
-        liked={Boolean(liked[`comment:${comment.id}`])}
-        onLike={() => onLike(comment.id)}
-        onReply={() => onReply(comment)}
-        onDelete={() => onDelete(comment.id)}
-      />
-      {folded ? (
-        <button
-          type="button"
-          onClick={onToggle}
-          className={`mb-3 ml-4 flex items-center gap-3 py-1 ${textClass({ size: 'caption', tone: 'muted' })}`}
-        >
-          <span className="h-px w-6 bg-[#e6d8d2]" aria-hidden="true" />
-          답글 {replies.length}개
-        </button>
-      ) : replies.length > 0 ? (
-        <div className="mb-2 ml-9 border-l border-[#efe4dc] pl-3">
-          {replies.map((reply) => {
-            const replyAuthor = boardAuthor(reply.authorId);
-            const parent = items.find((item) => item.id === reply.parentId);
-            const answering =
-              parent && parent.id !== comment.id ? boardAuthor(parent.authorId)?.name : undefined;
-            return (
-              <CommentRow
-                key={reply.id}
-                comment={reply}
-                authorName={replyAuthor?.name ?? ''}
-                authorPhoto={replyAuthor?.photo}
-                mine={replyAuthor?.mine}
-                liked={Boolean(liked[`comment:${reply.id}`])}
-                answering={answering}
-                onLike={() => onLike(reply.id)}
-                onReply={() => onReply(reply)}
-                onDelete={() => onDelete(reply.id)}
-              />
-            );
-          })}
-          {replies.length >= replyFoldAt ? (
+      <div className="flex gap-2.5 py-3">
+        <ProfileMark src={comment.authorPhoto} name={comment.authorName} size={32} />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm leading-[22px] break-words text-[#4e3b3d]">
+            <span className="font-medium">{comment.authorName}</span>
+            {comment.mine ? (
+              <span className="ml-1 text-xs leading-[18px] font-normal text-[#8d7266]">나</span>
+            ) : null}
+            <span className="font-normal"> {comment.body}</span>
+          </p>
+          <div className="mt-1 flex gap-3">
+            <span className={quiet}>{comment.at}</span>
             <button
               type="button"
-              onClick={onToggle}
-              className={`py-2 ${textClass({ size: 'caption', tone: 'muted' })}`}
+              aria-pressed={pressed}
+              onClick={() => toggleBoardLike(likeKey)}
+              className={textClass({
+                size: 'caption',
+                tone: pressed ? 'accent' : 'muted',
+                weight: pressed ? 'medium' : 'regular',
+              })}
             >
-              답글 접기
+              좋아요 {Math.max(0, likeCount)}
+            </button>
+            {comment.canReply && onReply ? (
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => onReply(comment)}
+                className={quiet}
+              >
+                답글
+              </button>
+            ) : null}
+          </div>
+        </div>
+      </div>
+      {comment.replyCount > 0 ? (
+        <button
+          type="button"
+          aria-expanded={Boolean(open)}
+          disabled={pending}
+          onClick={() => onToggle(comment.id)}
+          className={'mb-3 ml-4 flex items-center gap-3 py-1 ' + quiet}
+        >
+          <span className="h-px w-6 bg-[#e6d8d2]" aria-hidden="true" />
+          {open ? '답글 접기' : '답글 ' + comment.replyCount + '개'}
+        </button>
+      ) : null}
+      {open && page ? (
+        <div className="mb-2 ml-4 border-l border-[#efe4dc] pl-3">
+          {page.comments.map((reply) => (
+            <CommentBlock
+              key={reply.id}
+              comment={reply}
+              replies={replies}
+              liked={liked}
+              openReplies={openReplies}
+              pending={pending}
+              onToggle={onToggle}
+              onMore={onMore}
+              onReply={onReply}
+            />
+          ))}
+          {page.nextPage !== null ? (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => onMore(comment.id, page.nextPage ?? 0)}
+              className={'py-2 ' + quiet}
+            >
+              답글 더 보기
             </button>
           ) : null}
         </div>
@@ -585,87 +712,44 @@ function CommentBlock({
   );
 }
 
-function CommentRow({
-  comment,
-  authorName,
-  authorPhoto,
-  mine,
-  liked,
-  answering,
-  onLike,
-  onReply,
-  onDelete,
-}: {
-  comment: Thread;
-  authorName: string;
-  authorPhoto?: string;
-  mine?: boolean;
-  liked: boolean;
-  answering?: string;
-  onLike: () => void;
-  onReply: () => void;
-  onDelete: () => void;
-}) {
-  const quiet = textClass({ size: 'caption', tone: 'muted' });
-  return (
-    <div className="flex gap-2.5 py-3">
-      <ProfileMark src={authorPhoto} name={authorName} size={32} />
-      <div className="min-w-0 flex-1">
-        <p className="text-sm leading-[22px] break-words text-[#4e3b3d]">
-          <span className="font-medium">{authorName}</span>
-          {mine ? (
-            <span className="ml-1 text-xs leading-[18px] font-normal text-[#8d7266]">나</span>
-          ) : null}
-          {answering ? <span className="text-[#8d7266]"> {answering}에게</span> : null}
-          <span className="font-normal"> {comment.body}</span>
-        </p>
-        <div className="mt-1 flex gap-3">
-          <span className={quiet}>{comment.at}</span>
-          <button
-            type="button"
-            aria-pressed={liked}
-            onClick={onLike}
-            className={textClass({
-              size: 'caption',
-              tone: liked ? 'accent' : 'muted',
-              weight: liked ? 'medium' : 'regular',
-            })}
-          >
-            좋아요 {comment.likes + (liked ? 1 : 0)}
-          </button>
-          <button type="button" onClick={onReply} className={quiet}>
-            답글
-          </button>
-          {mine ? (
-            <button type="button" onClick={onDelete} className={quiet}>
-              삭제
-            </button>
-          ) : null}
-        </div>
-      </div>
-    </div>
-  );
+function commentRequestId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    hex.slice(12, 16),
+    hex.slice(16, 20),
+    hex.slice(20),
+  ].join('-');
 }
 
-function threadRootId(comment: Thread, list: Thread[]) {
-  let current = comment;
-  const seen = new Set<string>();
-  while (current.parentId && !seen.has(current.id)) {
-    seen.add(current.id);
-    const parent = list.find((item) => item.id === current.parentId);
-    if (!parent) break;
-    current = parent;
-  }
-  return current.id;
+function mergeCommentPage(current: CommentPage | undefined, page: CommentPage): CommentPage {
+  const comments = new Map(current?.comments.map((comment) => [comment.id, comment]));
+  for (const comment of page.comments) comments.set(comment.id, comment);
+  return { comments: [...comments.values()], nextPage: page.nextPage };
 }
 
-function repliesUnder(rootId: string, list: Thread[]) {
-  return list.filter((item) => item.id !== rootId && threadRootId(item, list) === rootId);
+function withAddedComment(
+  page: CommentPage | undefined,
+  added: CommunityComment,
+  append: boolean,
+): CommentPage {
+  const current = page ?? { comments: [], nextPage: 0 };
+  if (current.comments.some((comment) => comment.id === added.id)) return current;
+  const comments = append ? [...current.comments, added] : [added, ...current.comments];
+  return { ...current, comments };
 }
 
-function repliesOpen(rootId: string, count: number, openReplies: Record<string, boolean>) {
-  if (rootId in openReplies) return openReplies[rootId];
-  return count < replyFoldAt;
+function increaseReplyCount(page: CommentPage, parentId: string): CommentPage {
+  return {
+    ...page,
+    comments: page.comments.map((comment) =>
+      comment.id === parentId ? { ...comment, replyCount: comment.replyCount + 1 } : comment,
+    ),
+  };
 }
 
 function resolvePost(id: string, shared?: ConsultShareDraft | null): BoardPost | undefined {
@@ -748,19 +832,4 @@ function FeedFrame({ src }: { src: string }) {
       />
     </span>
   );
-}
-
-function subtreeIds(rootId: string, list: Thread[]) {
-  const gone = new Set<string>([rootId]);
-  let grew = true;
-  while (grew) {
-    grew = false;
-    for (const item of list) {
-      if (item.parentId && gone.has(item.parentId) && !gone.has(item.id)) {
-        gone.add(item.id);
-        grew = true;
-      }
-    }
-  }
-  return gone;
 }
