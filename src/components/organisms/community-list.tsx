@@ -7,6 +7,7 @@ import { communityFeedPlaceholder, type BoardPost } from '@/domains/board/domain
 import { communityFeedImage } from '@/domains/board/domain/feed';
 import { deleteCommunityPost } from '@/domains/board/interface/actions';
 import { BoardAuthorCard } from '@/components/molecules/board-author-card';
+import { CommunityPostLike } from '@/components/molecules/community-post-like';
 import { toggleBoardLike, useBoardLikes } from '@/components/molecules/board-likes';
 import { BottomDrawer } from '@/components/molecules/bottom-drawer';
 import { MyConfirm } from '@/components/molecules/my-confirm';
@@ -135,7 +136,6 @@ export function CommunityList({
       ) : (
         <div>
           {items.map((post) => {
-            const pressed = Boolean(likes[`post:${post.id}`]);
             const name = post.authorName || '알 수 없는 사용자';
             const cover = post.images?.map((src) => src.trim()).find(Boolean) ?? '';
             const pet = post.petImage?.trim() ?? '';
@@ -195,14 +195,12 @@ export function CommunityList({
                   <FeedPhoto src={photo} />
                 </Link>
                 <div className="mt-2.5 flex items-center gap-4">
-                  <button
-                    type="button"
-                    aria-pressed={pressed}
-                    onClick={() => toggleBoardLike(`post:${post.id}`)}
-                    className={textClass({ size: 'caption', tone: pressed ? 'accent' : 'muted' })}
-                  >
-                    좋아요 {post.likes}
-                  </button>
+                  <CommunityPostLike
+                    key={String(post.likedByMe)}
+                    postId={post.id}
+                    count={post.likes}
+                    likedByMe={post.likedByMe ?? null}
+                  />
                   <Link
                     href={`/community/${post.id}`}
                     className={textClass({ size: 'caption', tone: 'muted' })}

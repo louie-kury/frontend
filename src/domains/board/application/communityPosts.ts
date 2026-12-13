@@ -15,10 +15,10 @@ export async function loadCommunityFeed(
 export async function loadCommunityPost(
   port: BoardPort,
   postId: string,
-  accountId?: string,
+  session?: ApiSession | null,
   viewer?: ViewerName | null,
 ) {
-  const result = await port.readPost(postId, accountId);
+  const result = await port.readPost(postId, session);
   if (!result.ok || !result.items) return result;
   return { ok: true as const, items: withOwnNickname(result.items, viewer) };
 }

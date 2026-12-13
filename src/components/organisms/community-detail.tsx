@@ -26,6 +26,7 @@ import { loadReportReasons } from '@/domains/moderation/interface/actions';
 import { CommunityReportDrawer } from '@/components/molecules/community-report-drawer';
 import { BoardAuthorCard } from '@/components/molecules/board-author-card';
 import { shareBoardText } from '@/components/molecules/board-post-card';
+import { CommunityPostLike } from '@/components/molecules/community-post-like';
 import { toggleBoardLike, useBoardLikes } from '@/components/molecules/board-likes';
 import { ConsultShareCard } from '@/components/molecules/consult-share-card';
 import { BottomDrawer } from '@/components/molecules/bottom-drawer';
@@ -412,18 +413,27 @@ export function CommunityDetail({
           <FeedCarousel images={photos} onOpen={setZoom} />
         </div>
         <div className="mt-2.5 flex items-center gap-4">
-          <button
-            type="button"
-            aria-pressed={pressed}
-            onClick={() => toggleBoardLike(`post:${post.id}`)}
-            className={textClass({
-              size: 'caption',
-              tone: pressed ? 'accent' : 'muted',
-              weight: pressed ? 'medium' : 'regular',
-            })}
-          >
-            좋아요 {likeCount}
-          </button>
+          {remote ? (
+            <CommunityPostLike
+              key={`${remote.id}:${remote.likedByMe}`}
+              postId={remote.id}
+              count={remote.likes}
+              likedByMe={remote.likedByMe}
+            />
+          ) : (
+            <button
+              type="button"
+              aria-pressed={pressed}
+              onClick={() => toggleBoardLike(`post:${post.id}`)}
+              className={textClass({
+                size: 'caption',
+                tone: pressed ? 'accent' : 'muted',
+                weight: pressed ? 'medium' : 'regular',
+              })}
+            >
+              좋아요 {likeCount}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => beginReplyFocus()}
