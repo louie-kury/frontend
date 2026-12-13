@@ -20,7 +20,7 @@ function subscribeStoredPhoto(onChange: () => void) {
 }
 
 type AuthContextValue = {
-  accessToken: string | null;
+  sessionKey: string | null;
   isLoggedIn: boolean;
   hasApiSession: boolean;
   user: AuthViewer | null;
@@ -30,7 +30,7 @@ type AuthContextValue = {
 };
 
 const AuthContext = createContext<AuthContextValue>({
-  accessToken: null,
+  sessionKey: null,
   isLoggedIn: false,
   hasApiSession: false,
   user: null,
@@ -40,21 +40,21 @@ const AuthContext = createContext<AuthContextValue>({
 });
 
 export function AuthProvider({
-  accessToken,
+  sessionKey,
   hasApiSession,
   user,
   children,
 }: {
-  accessToken: string | null;
+  sessionKey: string | null;
   hasApiSession: boolean;
   user: AuthViewer | null;
   children: React.ReactNode;
 }) {
-  const [hiddenToken, setHiddenToken] = useState<string | null>(null);
+  const [hiddenSession, setHiddenSession] = useState<string | null>(null);
   const [photoOverride, setPhotoOverride] = useState<string | null>(null);
   const storedPhoto = useSyncExternalStore(subscribeStoredPhoto, readStoredPhoto, () => '');
-  const signedOut = hiddenToken !== null && hiddenToken === accessToken;
-  const activeToken = signedOut ? null : accessToken;
+  const signedOut = hiddenSession !== null && hiddenSession === sessionKey;
+  const activeSession = signedOut ? null : sessionKey;
 
   function setProfileImage(url: string) {
     setPhotoOverride(url);
@@ -66,12 +66,12 @@ export function AuthProvider({
       ? null
       : { ...user, profileImageUrl: photoOverride ?? (storedPhoto || user.profileImageUrl) };
   const value = {
-    accessToken: activeToken,
-    isLoggedIn: Boolean(activeToken),
-    hasApiSession: Boolean(activeToken) && hasApiSession,
+    sessionKey: activeSession,
+    isLoggedIn: Boolean(activeSession),
+    hasApiSession: Boolean(activeSession) && hasApiSession,
     user: viewer,
-    authenticatedProfileImageUrl: activeToken ? (user?.profileImageUrl ?? '') : '',
-    clearSession: () => setHiddenToken(accessToken),
+    authenticatedProfileImageUrl: activeSession ? (user?.profileImageUrl ?? '') : '',
+    clearSession: () => setHiddenSession(sessionKey),
     setProfileImage,
   };
 

@@ -4,14 +4,13 @@ import { getServerSession } from 'next-auth';
 import { AuthProvider, type AuthViewer } from '@/components/providers/AuthProvider';
 import { NotificationProvider } from '@/components/providers/NotificationProvider';
 import { authOptions } from '@/lib/authOptions';
-import { verifyAccessToken } from '@/lib/accessJwt';
 
 export default async function AuthShell({ children }: { children: React.ReactNode }) {
   await connection();
   const session = await shellSession();
   return (
     <AuthProvider
-      accessToken={session.accessToken}
+      sessionKey={session.sessionKey}
       hasApiSession={session.hasApiSession}
       user={session.user}
     >
@@ -21,14 +20,13 @@ export default async function AuthShell({ children }: { children: React.ReactNod
 }
 
 async function shellSession() {
-  const empty = { accessToken: null, hasApiSession: false, user: null };
+  const empty = { sessionKey: null, hasApiSession: false, user: null };
   if (!process.env.NEXTAUTH_SECRET && !process.env.AUTH_SECRET) {
     return empty;
   }
   try {
     const session = await getServerSession(authOptions);
-    const accessToken = session?.accessToken ?? '';
-    if (!accessToken || !(await verifyAccessToken(accessToken))) {
+    if (!session?.authenticated) {
       return empty;
     }
     const account = session?.user;
@@ -39,7 +37,7 @@ async function shellSession() {
           profileImageUrl: account.profileImageUrl ?? '',
         }
       : null;
-    return { accessToken, hasApiSession: Boolean(session?.springAccessToken), user };
+    return { sessionKey: `${account.id}:${session.expires}`, hasApiSession: true, user };
   } catch (error) {
     unstable_rethrow(error);
     return empty;

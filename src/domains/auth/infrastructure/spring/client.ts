@@ -19,6 +19,8 @@ export async function springAuthLogin(loginId: string, password: string) {
       password,
     },
     {
+      cache: 'no-store',
+      timeout: 10_000,
       headers: {
         'X-BFF-Internal-Key': process.env.GATEWAY_BFF_INTERNAL_KEY ?? '',
         'X-Client-IP': requestHeaders.get('x-real-ip') ?? '',

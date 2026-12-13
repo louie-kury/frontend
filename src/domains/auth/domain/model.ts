@@ -11,28 +11,7 @@ export type AuthAccount = {
   accessToken: string;
   refreshToken: string;
   expiresIn: number;
-  role: string;
-  platformRole: string;
-  avatarUrl: string;
-  presenceStatus: string;
-  statusMessage: string;
-  accountStatus: string;
-  companyId: string;
-};
-
-export type SocialLinkInput = {
-  provider: string;
-  providerAccountId: string;
-  email?: string | null;
-  name?: string | null;
-  profileImageUrl?: string | null;
-};
-
-export type LinkedSocialAccount = {
-  id: string;
-  email: string;
-  name: string | null;
-  profileImageUrl: string | null;
+  expiresAt: number;
 };
 
 export type AuthLoginResult = { ok: true; user: AuthAccount } | { ok: false; message: string };

@@ -10,11 +10,11 @@ const NotificationContext = createContext({
 });
 
 export function NotificationProvider({ children }: { children: React.ReactNode }) {
-  const { accessToken, hasApiSession } = useAuth();
+  const { sessionKey, hasApiSession } = useAuth();
 
   if (!hasApiSession) return children;
 
-  return <NotificationSession key={accessToken}>{children}</NotificationSession>;
+  return <NotificationSession key={sessionKey}>{children}</NotificationSession>;
 }
 
 function NotificationSession({ children }: { children: React.ReactNode }) {

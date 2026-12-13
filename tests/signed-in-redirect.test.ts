@@ -48,3 +48,7 @@ test('백엔드 토큰이 없는 사용자가 명시적으로 아이디 로그�
   assert.deepEqual(await visit('/login', false), ['/']);
   assert.deepEqual(await visit('/signup?callbackUrl=/my/notifications', false), ['/']);
 });
+
+test('기존 세션이 있어도 소셜 로그인 실패 안내를 건너뛰지 않는다', async () => {
+  assert.deepEqual(await visit('/login?error=SOCIAL_EMAIL_REQUIRED', true), []);
+});

@@ -1,45 +1,25 @@
-import type { NextAuthOptions, User } from 'next-auth';
+import type { NextAuthOptions } from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import GoogleProvider from 'next-auth/providers/google';
 import KakaoProvider from 'next-auth/providers/kakao';
-
-import { loginWithCredentials, linkAuthSocialAccount } from '@/domains/auth/interface/actions';
-import { EXPIRES_IN_SECONDS, signAccessToken } from '@/lib/accessJwt';
-
-function text(value: unknown) {
-  return typeof value === 'string' && value.trim() ? value.trim() : null;
-}
-
-function socialProfile(
-  provider: string,
-  profile: unknown,
-  user: { email?: string | null; name?: string | null; image?: string | null },
-) {
-  const record =
-    profile && typeof profile === 'object'
-      ? (profile as {
-          email?: string;
-          name?: string;
-          picture?: string;
-          kakao_account?: {
-            email?: string;
-            profile?: { nickname?: string; profile_image_url?: string };
-          };
-        })
-      : {};
-  const kakao = record.kakao_account;
-  return {
-    email: text(user.email) ?? text(record.email) ?? text(kakao?.email),
-    name: text(user.name) ?? text(record.name) ?? text(kakao?.profile?.nickname) ?? provider,
-    profileImageUrl:
-      text(user.image) ?? text(record.picture) ?? text(kakao?.profile?.profile_image_url),
-  };
-}
+import { authenticate, authenticateSocial } from '@/domains/auth/application/authenticate';
+import { authGateway } from '@/domains/auth/composition';
+import { socialLoginError } from '@/domains/auth/domain/social-login';
+import { createServerSession, deleteServerSession, readServerSession } from '@/lib/serverSession';
 
 export const authOptions: NextAuthOptions = {
   secret: process.env.NEXTAUTH_SECRET,
-  session: { strategy: 'jwt', maxAge: EXPIRES_IN_SECONDS },
-  pages: { signIn: '/login' },
+  session: { strategy: 'jwt' },
+  pages: { signIn: '/login', error: '/login' },
+  logger: {
+    error() {
+      console.error('AUTH_REQUEST_FAILED');
+    },
+    warn() {
+      console.warn('AUTH_CONFIGURATION_WARNING');
+    },
+    debug() {},
+  },
   providers: [
     CredentialsProvider({
       name: 'Credentials',
@@ -47,33 +27,15 @@ export const authOptions: NextAuthOptions = {
         email: { label: 'Login ID', type: 'text' },
         password: { label: 'Password', type: 'password' },
       },
-      async authorize(credentials): Promise<User | null> {
-        if (!credentials?.email || !credentials?.password) {
-          return null;
-        }
-
-        const result = await loginWithCredentials(credentials.email, credentials.password);
-        if (!result.ok) {
-          return null;
-        }
-        const user = result.user;
-
-        return {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          profileImageUrl: user.profileImageUrl,
-          accessToken: user.accessToken,
-          refreshToken: user.refreshToken,
-          expiresIn: user.expiresIn,
-          role: user.role,
-          platformRole: user.platformRole,
-          avatarUrl: user.avatarUrl,
-          presenceStatus: user.presenceStatus,
-          statusMessage: user.statusMessage,
-          accountStatus: user.accountStatus,
-          companyId: user.companyId,
-        } as User;
+      async authorize(credentials) {
+        if (!credentials?.email || !credentials?.password) return null;
+        const result = await authenticate(authGateway, {
+          email: credentials.email,
+          password: credentials.password,
+        });
+        if (!result.ok) throw new Error('CREDENTIALS_LOGIN_FAILED');
+        const sessionId = await createServerSession(result.user);
+        return { id: result.user.id, sessionId, expiresAt: result.user.expiresAt };
       },
     }),
     KakaoProvider({
@@ -81,9 +43,7 @@ export const authOptions: NextAuthOptions = {
       clientSecret: process.env.KAKAO_CLIENT_SECRET ?? '',
       authorization: {
         url: 'https://kauth.kakao.com/oauth/authorize',
-        params: {
-          scope: 'profile_nickname,profile_image,account_email',
-        },
+        params: { scope: 'profile_nickname,profile_image,account_email' },
       },
     }),
     GoogleProvider({
@@ -92,66 +52,44 @@ export const authOptions: NextAuthOptions = {
     }),
   ],
   callbacks: {
-    async jwt({ token, user, account, profile }) {
-      if (account && (account.provider === 'kakao' || account.provider === 'google')) {
-        const social = socialProfile(account.provider, profile, user ?? {});
-        const linked = await linkAuthSocialAccount({
+    async signIn({ user, account }) {
+      if (!account || (account.provider !== 'kakao' && account.provider !== 'google')) return true;
+      try {
+        const result = await authenticateSocial(authGateway, {
           provider: account.provider,
+          providerAccessToken: account.access_token ?? '',
           providerAccountId: account.providerAccountId,
-          email: social.email,
-          name: social.name,
-          profileImageUrl: social.profileImageUrl,
+          name: user.name && user.name.length <= 100 ? user.name : undefined,
         });
-        token.accessToken = await signAccessToken({
-          id: linked.id,
-          email: linked.email,
-          name: linked.name ?? '',
-        });
-        token.expiresIn = EXPIRES_IN_SECONDS;
-        token.id = linked.id;
-        token.email = linked.email;
-        token.name = linked.name ?? '';
-        token.profileImageUrl = linked.profileImageUrl ?? undefined;
-        return token;
+        if (!result.ok) return `/login?error=${result.error}`;
+        user.sessionId = await createServerSession(result.user);
+        user.expiresAt = result.user.expiresAt;
+        return true;
+      } catch {
+        return `/login?error=${socialLoginError(null)}`;
       }
-
-      if (account?.provider === 'credentials' && user) {
-        token.springAccessToken = user.accessToken;
-        token.refreshToken = user.refreshToken;
-        token.accessToken = await signAccessToken({
-          id: user.id,
-          email: user.email ?? '',
-          name: user.name ?? '',
-        });
-        token.expiresIn = user.expiresIn;
-        token.id = user.id;
-        token.email = user.email ?? token.email;
-        token.name = user.name ?? token.name;
-        token.profileImageUrl = user.profileImageUrl;
-        return token;
-      }
-      return token;
+    },
+    async jwt({ token, user }) {
+      if (user) return { sessionId: user.sessionId, expiresAt: user.expiresAt };
+      // 이전 토큰 포함 쿠키는 마이그레이션하지 않고 재로그인을 요구한다.
+      return { sessionId: token.sessionId, expiresAt: token.expiresAt };
     },
     async session({ session, token }) {
-      session.accessToken = token.accessToken ?? '';
-      session.springAccessToken = token.springAccessToken ?? '';
-      session.expiresIn = token.expiresIn ?? EXPIRES_IN_SECONDS;
-      session.user = {
-        id: token.id ?? '',
-        email: token.email ?? '',
-        name: token.name ?? '',
-        profileImageUrl: token.profileImageUrl ?? '',
+      const stored = await readServerSession(token.sessionId);
+      return {
+        expires: stored ? new Date(stored.expiresAt * 1000).toISOString() : session.expires,
+        authenticated: Boolean(stored),
+        user: stored?.user ?? { id: '', email: '', name: '', profileImageUrl: '' },
       };
-      return session;
     },
     async redirect({ url, baseUrl }) {
-      if (url.startsWith('/')) {
-        return `${baseUrl}${url}`;
-      }
-      if (new URL(url).origin === baseUrl) {
-        return url;
-      }
-      return baseUrl;
+      const target = new URL(url, baseUrl);
+      return target.origin === new URL(baseUrl).origin ? target.href : baseUrl;
+    },
+  },
+  events: {
+    async signOut({ token }) {
+      await deleteServerSession(token?.sessionId);
     },
   },
 };

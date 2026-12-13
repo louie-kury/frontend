@@ -1,10 +1,9 @@
 import { connection } from 'next/server';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/authOptions';
+import { readRequestSession } from '@/lib/requestSession';
 
 export async function readCurrentUser() {
   await connection();
-  const session = await getServerSession(authOptions);
+  const session = await readRequestSession();
   const user = session?.user;
   if (!user?.id) {
     return null;

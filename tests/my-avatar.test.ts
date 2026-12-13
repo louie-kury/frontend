@@ -43,7 +43,7 @@ const { MyAvatar } = load<{ MyAvatar: typeof Avatar }>(
 function renderAvatar(imageUrl = '', profileImageUrl = authenticatedPhoto) {
   return renderToStaticMarkup(
     jsx(auth.AuthProvider, {
-      accessToken: 'test-token',
+      sessionKey: 'test-session',
       hasApiSession: true,
       user: { name: '김길동', email: 'test@example.test', profileImageUrl },
       children: React.createElement(MyAvatar, { name: '김길동', imageUrl }),
