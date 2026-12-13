@@ -133,6 +133,7 @@ function formHarness(
     field: (name: string) => find((_type, props) => props.name === name),
     fieldError: (name: string) =>
       find((_type, props) => props.id === `profile-${name}-error`).children,
+    help: (id: string) => find((_type, props) => props.id === id).children,
     message: () => find((_type, props) => props.id === 'profile-save-message').children,
     footerMessage: () =>
       find(
@@ -197,6 +198,33 @@ test('입력을 고치면 해당 오류를 즉시 해제하고 저장 확인창�
   form.pressSave();
   assert.equal(form.footerMessage(), '');
   assert.equal(form.confirmationOpen(), true);
+});
+
+test('오류가 있는 항목만 기본 안내를 숨기고 정정하면 다시 표시한다', () => {
+  const registered = { ...account, phoneNumber: '01012345678', address: '기존 주소' };
+  for (const [field, helpId, valid] of [
+    ['name', 'name-help', '새성명'],
+    ['phoneNumber', 'phone-help', '01099998888'],
+    ['address', 'address-help', '새 주소'],
+  ] as const) {
+    const form = formHarness(async () => {
+      throw new Error('호출하면 안 됩니다.');
+    }, registered);
+    const originalHelp = form.help(helpId);
+    assert.equal(form.field(field)['aria-describedby'], helpId);
+    form.change(field, '');
+    form.pressSave();
+    assert.throws(() => form.help(helpId), assert.AssertionError);
+    assert.ok(form.fieldError(field));
+    assert.equal(form.field(field)['aria-describedby'], `profile-${field}-error`);
+    for (const otherHelp of ['name-help', 'phone-help', 'address-help']) {
+      if (otherHelp !== helpId) assert.ok(form.help(otherHelp));
+    }
+    form.change(field, valid);
+    assert.equal(form.help(helpId), originalHelp);
+    assert.equal(form.field(field)['aria-describedby'], helpId);
+    assert.equal(form.field(field)['aria-invalid'], false);
+  }
 });
 
 test('화면은 변경 없음·입력 오류에서 서버를 호출하지 않고 입력을 유지한다', async () => {
