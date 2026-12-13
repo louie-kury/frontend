@@ -7,8 +7,8 @@ let keys: ReturnType<typeof createRemoteJWKSet> | undefined;
 let keysUrl: string | undefined;
 
 export async function verifyAuthToken(token: string) {
-  const { AUTH_JWKS_URL, AUTH_JWT_ISSUER, AUTH_JWT_AUDIENCE } = process.env;
-  if (!AUTH_JWKS_URL || !AUTH_JWT_ISSUER || !AUTH_JWT_AUDIENCE) {
+  const { AUTH_JWKS_URL, AUTH_LOGIN_JWT_ISSUER, AUTH_LOGIN_JWT_AUDIENCE } = process.env;
+  if (!AUTH_JWKS_URL || !AUTH_LOGIN_JWT_ISSUER || !AUTH_LOGIN_JWT_AUDIENCE) {
     throw new Error('AUTH_TOKEN_CONFIGURATION_REQUIRED');
   }
   if (!keys || keysUrl !== AUTH_JWKS_URL) {
@@ -17,8 +17,8 @@ export async function verifyAuthToken(token: string) {
   }
   const { payload } = await jwtVerify(token, keys, {
     algorithms: ['RS256'],
-    issuer: AUTH_JWT_ISSUER,
-    audience: AUTH_JWT_AUDIENCE,
+    issuer: AUTH_LOGIN_JWT_ISSUER,
+    audience: AUTH_LOGIN_JWT_AUDIENCE,
     requiredClaims: ['sub', 'iat', 'exp'],
   });
   const claims = z

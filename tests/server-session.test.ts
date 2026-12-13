@@ -5,6 +5,8 @@ import type { AuthAccount } from '@/domains/auth/domain/model';
 const rows = new Map<string, string>();
 let unavailable = false;
 let expiry = 0;
+let clientCreations = 0;
+let connectionOptions: unknown;
 const fake = {
   isOpen: true,
   isReady: true,
@@ -34,7 +36,15 @@ const fake = {
     rows.delete(key);
   },
 };
-mock.module('redis', { namedExports: { createClient: () => fake } });
+mock.module('redis', {
+  namedExports: {
+    createClient: (options: unknown) => {
+      clientCreations += 1;
+      connectionOptions = options;
+      return fake;
+    },
+  },
+});
 const { createServerSession, readServerSession, deleteServerSession } =
   await import('@/lib/serverSession');
 
@@ -51,15 +61,34 @@ const account: AuthAccount = {
 beforeEach(() => {
   rows.clear();
   unavailable = false;
-  process.env.REDIS_URL = 'redis://localhost:6379';
+  process.env.REDIS_HOST = 'localhost';
+  process.env.REDIS_PORT = '6379';
+  process.env.REDIS_PASSWORD = 'test-password-with-@:#';
+});
+
+test('Redis 호스트 누락·잘못된 포트는 연결 전에 거부한다', async () => {
+  delete process.env.REDIS_HOST;
+  await assert.rejects(createServerSession(account), /AUTH_SESSION_CONFIGURATION_REQUIRED/);
+  process.env.REDIS_HOST = 'localhost';
+  for (const port of ['', 'invalid', '0', '65536', '6379.5']) {
+    process.env.REDIS_PORT = port;
+    await assert.rejects(createServerSession(account), /AUTH_SESSION_CONFIGURATION_REQUIRED/);
+  }
+  assert.equal(clientCreations, 0);
 });
 
 test('최초 동시 요청은 진행 중인 Redis 연결을 함께 기다린다', async () => {
+  delete process.env.REDIS_PORT;
   fake.isOpen = false;
   fake.isReady = false;
   const ids = await Promise.all([createServerSession(account), createServerSession(account)]);
   assert.equal(ids.length, 2);
   assert.equal(rows.size, 2);
+  assert.deepEqual(connectionOptions, {
+    password: 'test-password-with-@:#',
+    disableOfflineQueue: true,
+    socket: { host: 'localhost', port: 6379, connectTimeout: 3000, reconnectStrategy: false },
+  });
 });
 
 test('세션은 난수 ID와 해시 키를 사용하며 토큰 만료를 Redis TTL로 설정한다', async () => {

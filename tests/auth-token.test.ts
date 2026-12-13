@@ -12,8 +12,8 @@ afterEach(() => mock.restoreAll());
 
 function configure() {
   process.env.AUTH_JWKS_URL = `https://auth.example.test/jwks/${++sequence}`;
-  process.env.AUTH_JWT_ISSUER = 'https://auth.example.test';
-  process.env.AUTH_JWT_AUDIENCE = 'gateway-test';
+  process.env.AUTH_LOGIN_JWT_ISSUER = 'https://auth.example.test';
+  process.env.AUTH_LOGIN_JWT_AUDIENCE = 'gateway-test';
   mock.method(globalThis, 'fetch', async () => Response.json({ keys: [jwk] }));
 }
 
@@ -61,6 +61,6 @@ test('JWKS 장애·설정 누락이면 토큰 단순 디코딩으로 우회하�
     throw new Error('offline');
   });
   await assert.rejects(verifyAuthToken(await signed()));
-  delete process.env.AUTH_JWT_ISSUER;
+  delete process.env.AUTH_LOGIN_JWT_ISSUER;
   await assert.rejects(verifyAuthToken(await signed()));
 });

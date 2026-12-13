@@ -7,11 +7,14 @@ Access/Refresh Token을 Redis에 저장합니다. 브라우저에는 NextAuth의
 HttpOnly 세션 쿠키만 발급합니다. 쿠키에는 서버 세션 조회용 난수 ID와 만료 정보만
 들어가며 `/api/auth/session`과 화면에는 토큰·서버 세션 ID를 반환하지 않습니다.
 
-1. `.env.example`의 `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `REDIS_URL`,
-   `AUTH_JWKS_URL`, `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE`를 서버에 설정합니다.
+1. `.env.example`의 `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `REDIS_HOST`, `REDIS_PORT`,
+   `REDIS_PASSWORD`, `AUTH_JWKS_URL`, `AUTH_LOGIN_JWT_ISSUER`, `AUTH_LOGIN_JWT_AUDIENCE`를 서버에 설정합니다.
    JWKS는 Auth 내부 주소이며 Gateway에 공개 라우트가 있다고 가정하지 않습니다.
    issuer·audience는 Auth 배포 설정과 정확히 같아야 합니다.
-2. Redis 6.2 이상을 사용합니다. 운영에서는 인증·TLS와 비공개 네트워크를 적용하고
+2. Redis 6.2 이상을 사용합니다. `REDIS_HOST`에는 프로토콜·포트를 제외한 호스트를,
+   `REDIS_PORT`에는 포트 번호를 설정합니다(미설정 시 6379). `REDIS_PASSWORD`는 인증에 사용하며
+   URL 인코딩 없이 원문을 설정합니다. 현재 연결은 TCP이며, 운영에서는 비공개 네트워크와
+   인증을 적용하고 TLS가 필요한 환경에서는 별도 연결 설정을 추가해야 합니다.
    브라우저에 Redis 주소나 자격 증명을 전달하지 않습니다. BFF 세션 키는
    `louie:bff:session:` 접두사와 세션 ID의 SHA-256 해시를 사용합니다.
 3. 카카오·구글 앱의 클라이언트 ID/비밀값을 서버 환경변수에 설정합니다. 콜백은 각각

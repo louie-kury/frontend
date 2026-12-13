@@ -22,12 +22,16 @@ let client: ReturnType<typeof createClient> | undefined;
 let connecting: Promise<unknown> | undefined;
 
 async function redis() {
-  if (!process.env.REDIS_URL) throw new Error('AUTH_SESSION_CONFIGURATION_REQUIRED');
+  const host = process.env.REDIS_HOST?.trim();
+  const port = Number(process.env.REDIS_PORT ?? '6379');
+  if (!host || !Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error('AUTH_SESSION_CONFIGURATION_REQUIRED');
+  }
   if (!client) {
     client = createClient({
-      url: process.env.REDIS_URL,
+      password: process.env.REDIS_PASSWORD || undefined,
       disableOfflineQueue: true,
-      socket: { connectTimeout: 3000, reconnectStrategy: false },
+      socket: { host, port, connectTimeout: 3000, reconnectStrategy: false },
     });
     client.on('error', () => console.error('AUTH_SESSION_STORE_UNAVAILABLE'));
   }
