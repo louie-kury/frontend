@@ -182,6 +182,12 @@ test('기존 Member 닉네임 저장 요청에는 계정 정보를 추가하지 
     statusMessage: '',
     profileImageUrl: '',
   };
+  mock.method(springFetch, 'get', async () => ({
+    success: true,
+    code: 200,
+    message: '',
+    data: { ...profile, handle: 'my_handle' },
+  }));
   const request = mock.method(springFetch, 'patch', async () => ({
     success: true,
     code: 200,
@@ -193,8 +199,29 @@ test('기존 Member 닉네임 저장 요청에는 계정 정보를 추가하지 
     profile,
   });
   assert.deepEqual(request.mock.calls[0].arguments, [
-    '/member-service/api/members/me',
+    '/member-service/api/members/my_handle',
     { nickname: '새닉네임' },
     { headers: { Authorization: 'Bearer test-token' } },
   ]);
+});
+
+test('본인 handle을 확인하지 못하면 프로필 PATCH를 보내지 않는다', async () => {
+  for (const me of [
+    { success: false, code: 404, message: '', data: null },
+    {
+      success: true,
+      code: 200,
+      message: '',
+      data: { accountId: session.accountId, nickname: 'n' },
+    },
+  ]) {
+    mock.method(springFetch, 'get', async () => me);
+    const patch = mock.method(springFetch, 'patch', async () => {
+      throw new Error('호출하면 안 됩니다.');
+    });
+    const result = await springMemberAdapter.updateProfile(session, { nickname: '새닉네임' });
+    assert.equal(result.ok, false);
+    assert.equal(patch.mock.callCount(), 0);
+    mock.restoreAll();
+  }
 });

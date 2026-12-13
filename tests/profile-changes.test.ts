@@ -16,6 +16,7 @@ const account = {
 };
 const profile = {
   accountId: session.accountId,
+  handle: 'my_handle',
   nickname: '새닉네임',
   statusMessage: '',
   profileImageUrl: '',
@@ -176,6 +177,7 @@ test('사진만 저장하면 PATCH에 ID가 전달되고 새 조회에 저장된
   });
   assert.equal(result.ok, true);
   assert.equal(patch.mock.callCount(), 1);
+  assert.equal(patch.mock.calls[0].arguments[0], '/member-service/api/members/my_handle');
   assert.deepEqual(calls, []);
   const refreshed = await springMemberAdapter.readProfile(session);
   assert.ok(refreshed.ok);
@@ -233,7 +235,8 @@ test('사진 PATCH 응답이 유실되면 본인 프로필 GET 한 번으로 결
         profileMediaId: mediaId,
       });
       assert.equal(patch.mock.callCount(), 1);
-      assert.equal(get.mock.callCount(), 1);
+      // handle 조회 1회 + 결과 확인 1회
+      assert.equal(get.mock.callCount(), 2);
       assert.equal(result.ok, observedId === mediaId);
       assert.equal(result.profileOutcomeUnknown === true, observedId !== mediaId);
       assert.equal(result.profile?.profileMediaId, observedId);

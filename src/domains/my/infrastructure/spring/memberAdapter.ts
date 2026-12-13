@@ -7,6 +7,7 @@ import { springFetch } from '@/lib/fetchClients';
 
 type ProfileDto = {
   accountId?: string;
+  handle?: string;
   nickname?: string;
   statusMessage?: string | null;
   profileImageUrl?: string | null;
@@ -62,8 +63,21 @@ async function readProfile(session: ApiSession) {
 }
 
 async function updateProfile(session: ApiSession, changes: MemberChanges) {
+  // 수정 경로는 본인 handle이라 PATCH 전에 /me에서 받아 온다.
+  const me = await springFetch.get<ProfileDto>(matchApiUrl.member.me, {
+    ...bearer(session.token),
+    cache: 'no-store',
+  });
+  const handle = me.success && typeof me.data?.handle === 'string' ? me.data.handle.trim() : '';
+  if (!handle) {
+    return {
+      ok: false as const,
+      message: me.message || '프로필을 저장하지 못했습니다.',
+      outcomeUnknown: false,
+    };
+  }
   const response = await springFetch.patch<ProfileDto>(
-    matchApiUrl.member.me,
+    matchApiUrl.member.profile(handle),
     changes,
     bearer(session.token),
   );
