@@ -22,9 +22,16 @@ async function CommunityLoader({
   searchParams: Promise<{ notice?: string; q?: string }>;
 }) {
   const query = await searchParams;
-  const feed = await loadCommunityPage(query.q?.trim());
+  const feed = await loadCommunityPage(query.q?.trim(), 0);
   return (
     <CommunityList
+      key={JSON.stringify([
+        query.q?.trim(),
+        feed.ok && feed.total,
+        feed.ok && feed.items.map((item) => item.id),
+      ])}
+      initialNextPage={feed.ok ? feed.nextPage : null}
+      total={feed.ok ? feed.total : undefined}
       notice={query.notice}
       keyword={query.q?.trim() ?? ''}
       posts={feed.ok ? feed.items.map(toBoardPost) : []}

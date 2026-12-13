@@ -8,6 +8,7 @@ import type {
 
 export type BoardQuery = {
   q?: string;
+  page?: number;
   session?: ApiSession | null;
   authorId?: string;
 };
@@ -20,7 +21,9 @@ export type NewPost = {
 };
 
 export type BoardPort = {
-  listCommunity(query: BoardQuery): Promise<FeedResult<CommunityPostView[]>>;
+  listCommunity(
+    query: BoardQuery,
+  ): Promise<FeedResult<CommunityPostView[]> & { nextPage?: number | null; total?: number }>;
   readPost(
     postId: string,
     session?: ApiSession | null,
