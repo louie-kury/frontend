@@ -21,6 +21,21 @@ import { ScreenForm } from '@/components/ui/screen';
 import { Text } from '@/components/ui/type';
 
 const titleClass = 'text-[26px] leading-9 font-bold text-[#4e3b3d]';
+const profileFields = ['name', 'nickname', 'phoneNumber', 'address'] as const;
+type ProfileFieldErrors = Partial<Record<keyof ProfileDraft, string>>;
+
+function validateProfileDraft(draft: ProfileDraft, baseline: ProfileDraft) {
+  const changes = changedProfile(draft, baseline);
+  const parsed = profileChangesSchema.safeParse(changes);
+  const errors: ProfileFieldErrors = {};
+  if (!parsed.success) {
+    for (const field of profileFields) {
+      const issue = parsed.error.issues.find((issue) => issue.path.at(-1) === field);
+      if (issue) errors[field] = issue.message;
+    }
+  }
+  return { parsed, errors };
+}
 
 const profileErrors: Record<string, string> = {
   required: '필수 항목을 확인해 주세요.',
@@ -45,6 +60,7 @@ export function MyProfileForm({
   const submitting = useRef(false);
   const [pending, startTransition] = useTransition();
   const [saveMessage, setSaveMessage] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<ProfileFieldErrors>({});
   const [baseline, setBaseline] = useState({
     name: account?.name ?? '',
     phoneNumber: account?.phoneNumber ?? '',
@@ -61,17 +77,27 @@ export function MyProfileForm({
 
   function updateDraft(field: keyof ProfileDraft, value: string) {
     if (submitting.current) return;
-    setDraft((current) => ({ ...current, [field]: value }));
+    const next = { ...draft, [field]: value };
+    setDraft(next);
+    if (fieldErrors[field]) {
+      const { errors } = validateProfileDraft(next, baseline);
+      setFieldErrors((current) => ({ ...current, [field]: errors[field] }));
+    }
   }
 
   function validateChanges() {
     if (submitting.current) return;
-    const changes = changedProfile(draft, baseline);
-    const parsed = profileChangesSchema.safeParse(changes);
+    const { parsed, errors } = validateProfileDraft(draft, baseline);
+    setFieldErrors(errors);
+    setSaveMessage('');
     if (!parsed.success) {
-      setSaveMessage(parsed.error.issues[0].message);
+      const firstField = profileFields.find((field) => errors[field]);
+      const input = formRef.current?.querySelector<HTMLInputElement>(`input[name="${firstField}"]`);
+      input?.scrollIntoView({ block: 'center' });
+      input?.focus({ preventScroll: true });
       return;
     }
+    const changes = parsed.data;
     if (!Object.keys(changes.account).length && changes.nickname === undefined) {
       setSaveMessage('변경된 정보가 없습니다.');
       return;
@@ -231,10 +257,16 @@ export function MyProfileForm({
               value={draft.name}
               onChange={(event) => updateDraft('name', event.target.value)}
               disabled={!account}
-              aria-describedby="profile-save-message name-help"
+              aria-invalid={Boolean(fieldErrors.name)}
+              aria-describedby={`name-help ${fieldErrors.name ? 'profile-name-error' : ''}`}
               placeholder={placeholder}
-              className={signupInputClass}
+              className={`${signupInputClass} aria-invalid:border-[#c4513a]`}
             />
+            {fieldErrors.name ? (
+              <Text id="profile-name-error" size="caption" tone="danger">
+                {fieldErrors.name}
+              </Text>
+            ) : null}
             <Text id="name-help" size="caption" tone="muted">
               앞뒤 공백을 제외하고 공백 없이 2~50자로 입력해 주세요.
             </Text>
@@ -247,10 +279,16 @@ export function MyProfileForm({
               onChange={(event) => updateDraft('nickname', event.target.value)}
               disabled={!nickname}
               aria-label="닉네임"
-              aria-describedby="profile-save-message"
+              aria-invalid={Boolean(fieldErrors.nickname)}
+              aria-describedby={fieldErrors.nickname ? 'profile-nickname-error' : undefined}
               placeholder="닉네임"
-              className={signupInputClass}
+              className={`${signupInputClass} aria-invalid:border-[#c4513a]`}
             />
+            {fieldErrors.nickname ? (
+              <Text id="profile-nickname-error" size="caption" tone="danger">
+                {fieldErrors.nickname}
+              </Text>
+            ) : null}
           </section>
           <section className="flex flex-col gap-3">
             <h2 className={titleClass}>연락처</h2>
@@ -261,10 +299,16 @@ export function MyProfileForm({
               onChange={(event) => updateDraft('phoneNumber', event.target.value)}
               disabled={!account}
               inputMode="tel"
-              aria-describedby="profile-save-message phone-help"
+              aria-invalid={Boolean(fieldErrors.phoneNumber)}
+              aria-describedby={`phone-help ${fieldErrors.phoneNumber ? 'profile-phoneNumber-error' : ''}`}
               placeholder={placeholder}
-              className={signupInputClass}
+              className={`${signupInputClass} aria-invalid:border-[#c4513a]`}
             />
+            {fieldErrors.phoneNumber ? (
+              <Text id="profile-phoneNumber-error" size="caption" tone="danger">
+                {fieldErrors.phoneNumber}
+              </Text>
+            ) : null}
             <Text id="phone-help" size="caption" tone="muted">
               010으로 시작하는 숫자 11자리입니다. 등록된 연락처는 삭제할 수 없습니다.
             </Text>
@@ -277,10 +321,16 @@ export function MyProfileForm({
               value={draft.address}
               onChange={(event) => updateDraft('address', event.target.value)}
               disabled={!account}
-              aria-describedby="profile-save-message address-help"
+              aria-invalid={Boolean(fieldErrors.address)}
+              aria-describedby={`address-help ${fieldErrors.address ? 'profile-address-error' : ''}`}
               placeholder={placeholder}
-              className={signupInputClass}
+              className={`${signupInputClass} aria-invalid:border-[#c4513a]`}
             />
+            {fieldErrors.address ? (
+              <Text id="profile-address-error" size="caption" tone="danger">
+                {fieldErrors.address}
+              </Text>
+            ) : null}
             <Text id="address-help" size="caption" tone="muted">
               주소는 1~255자입니다. 등록된 주소는 삭제할 수 없습니다.
             </Text>
