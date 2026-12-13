@@ -141,6 +141,8 @@ function formHarness(
         find((type) => type === 'main').footer,
       ).children,
     confirmationOpen: () => find((type) => type === 'confirm').open,
+    saveDisabled: () =>
+      find((type) => type === 'button', find((type) => type === 'main').footer).disabled,
     pressSave() {
       const handler = find((type) => type === 'button', find((type) => type === 'main').footer)
         .onClick as () => void;
@@ -159,6 +161,49 @@ function formHarness(
     },
   };
 }
+
+test('저장 대상 필드가 변경되면 활성화하고 원래 값으로 되돌리면 비활성화한다', () => {
+  for (const [field, original, changed] of [
+    ['name', account.name, '새성명'],
+    ['nickname', '기존닉네임', '새닉네임'],
+    ['phoneNumber', '', '01012345678'],
+    ['address', '', '새 주소'],
+  ] as const) {
+    const form = formHarness(async () => {
+      throw new Error('호출하면 안 됩니다.');
+    });
+    assert.equal(form.saveDisabled(), true);
+    form.change(field, changed);
+    assert.equal(form.saveDisabled(), false);
+    form.change(field, original);
+    assert.equal(form.saveDisabled(), true);
+  }
+});
+
+test('성명의 앞뒤 공백과 저장 대상이 아닌 공개 설정은 저장 버튼을 활성화하지 않는다', () => {
+  const form = formHarness(async () => {
+    throw new Error('호출하면 안 됩니다.');
+  });
+  form.change('name', `\u0085 ${account.name}\u00a0`);
+  assert.equal(form.saveDisabled(), true);
+  const toggle = form.field('profilePublic').onChange as (event: {
+    target: { checked: boolean };
+  }) => void;
+  toggle({ target: { checked: false } });
+  assert.equal(form.field('profilePublic').checked, false);
+  assert.equal(form.saveDisabled(), true);
+});
+
+test('잘못된 값도 변경이면 저장 버튼을 활성화하여 오류를 안내한다', () => {
+  const form = formHarness(async () => {
+    throw new Error('호출하면 안 됩니다.');
+  });
+  form.change('phoneNumber', '010');
+  assert.equal(form.saveDisabled(), false);
+  form.pressSave();
+  assert.match(String(form.fieldError('phoneNumber')), /숫자 11자리/);
+  assert.equal(form.confirmationOpen(), false);
+});
 
 test('빈 값과 12자리 연락처는 확인창 대신 해당 입력칸에 오류를 표시한다', () => {
   const registered = { ...account, phoneNumber: '01012345678', address: '기존 주소' };
@@ -313,6 +358,7 @@ test('화면은 중복 제출을 막고 부분 성공 후 실패 입력만 재�
   form.change('nickname', '새닉네임');
   const saving = form.submit();
   assert.equal(form.disabled(), true);
+  assert.equal(form.saveDisabled(), true);
   await form.submit();
   assert.equal(calls.length, 1);
   assert.equal(form.disabled(), true);
@@ -331,12 +377,14 @@ test('화면은 중복 제출을 막고 부분 성공 후 실패 입력만 재�
   });
   await saving;
   assert.equal(form.disabled(), false);
+  assert.equal(form.saveDisabled(), false);
   assert.equal(form.field('name').value, '새성명');
   assert.equal(form.field('nickname').value, '새닉네임');
   assert.deepEqual(form.routes, []);
   assert.equal(form.footerMessage(), '계정 정보는 저장했습니다. 닉네임 저장 실패');
   await form.submit();
   assert.deepEqual(calls[1], { account: {}, nickname: '새닉네임' });
+  assert.equal(form.saveDisabled(), true);
   assert.deepEqual(form.routes, ['/my/profile?notice=saved']);
 });
 
