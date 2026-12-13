@@ -32,7 +32,10 @@ export function LoginForm() {
     });
     if (result?.error) {
       return {
-        fieldError: '로그인 세션을 만들지 못했습니다. 잠시 후 다시 시도해 주세요.',
+        fieldError:
+          result.error === 'CREDENTIALS_LOGIN_FAILED'
+            ? '아이디·비밀번호를 확인해 주세요. 계속 실패하면 잠시 후 다시 시도해 주세요.'
+            : '로그인 세션을 만들지 못했습니다. 잠시 후 다시 시도해 주세요.',
         accepted: false,
       };
     }

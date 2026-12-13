@@ -20,7 +20,11 @@ export function SignedInRedirect() {
       query.has('callbackUrl') &&
       (!initialSession.current.hasApiSession ||
         (query.get('reauth') === '1' && validatedCallbackPath(query.get('callbackUrl')) !== null));
-    if (query.get('notice') === SESSION_REPLACED_NOTICE || requestsAccountLogin) {
+    if (
+      query.has('error') ||
+      query.get('notice') === SESSION_REPLACED_NOTICE ||
+      requestsAccountLogin
+    ) {
       return;
     }
     if (!initialSession.current.isLoggedIn || started.current) {

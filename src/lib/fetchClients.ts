@@ -185,7 +185,7 @@ export function createFetchClient(baseUrl = process.env.NEXT_PUBLIC_API_URL ?? '
       const parsed = await readBody(response);
       const spring = toSpringBody<T>(parsed, response.status);
       if (spring) {
-        return spring;
+        return { ...spring, success: response.ok && spring.success };
       }
       if (!response.ok) {
         return failure(response.status, '요청에 실패했습니다.');
