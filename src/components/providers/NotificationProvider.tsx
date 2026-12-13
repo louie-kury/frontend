@@ -1,9 +1,13 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/components/providers/AuthProvider';
 
-const NotificationContext = createContext({ unreadCount: 0, revision: 0 });
+const NotificationContext = createContext({
+  unreadCount: 0,
+  revision: 0,
+  refreshNotifications: () => {},
+});
 
 export function NotificationProvider({ children }: { children: React.ReactNode }) {
   const { accessToken, hasApiSession } = useAuth();
@@ -16,6 +20,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
 function NotificationSession({ children }: { children: React.ReactNode }) {
   const [unreadCount, setUnreadCount] = useState(0);
   const [revision, setRevision] = useState(0);
+  const refresh = useRef<() => void>(null);
 
   useEffect(() => {
     let connection: EventSource | null = null;
@@ -49,17 +54,17 @@ function NotificationSession({ children }: { children: React.ReactNode }) {
       }
     }
 
+    function refreshNotifications() {
+      if (stopped) return;
+      void refreshCount();
+      setRevision((value) => value + 1);
+    }
+
     function connect() {
       const stream = new EventSource('/api/notifications/stream');
       connection = stream;
-      stream.onopen = () => {
-        void refreshCount();
-        setRevision((value) => value + 1);
-      };
-      stream.addEventListener('UNREAD_COUNT_CHANGED', () => {
-        void refreshCount();
-        setRevision((value) => value + 1);
-      });
+      stream.onopen = refreshNotifications;
+      stream.addEventListener('UNREAD_COUNT_CHANGED', refreshNotifications);
       stream.onerror = async () => {
         if (stopped || stream.readyState !== EventSource.CLOSED) return;
         await refreshCount();
@@ -67,11 +72,13 @@ function NotificationSession({ children }: { children: React.ReactNode }) {
       };
     }
 
+    refresh.current = refreshNotifications;
     void refreshCount();
     connect();
 
     return () => {
       stopped = true;
+      refresh.current = null;
       clearTimeout(retry);
       connection?.close();
       request?.abort();
@@ -79,7 +86,9 @@ function NotificationSession({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <NotificationContext.Provider value={{ unreadCount, revision }}>
+    <NotificationContext.Provider
+      value={{ unreadCount, revision, refreshNotifications: () => refresh.current?.() }}
+    >
       {children}
     </NotificationContext.Provider>
   );
