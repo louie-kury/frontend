@@ -336,11 +336,11 @@ async function createPost(session: ApiSession, input: NewPost) {
 async function updatePost(
   session: ApiSession,
   postId: string,
-  input: { title: string; content: string },
+  input: { title: string; content: string; mediaIds?: string[] },
 ) {
   const response = await springFetch.patch<PostDto>(
     matchApiUrl.board.post(postId),
-    { title: input.title, content: input.content },
+    { title: input.title, content: input.content, mediaIds: input.mediaIds },
     bearer(session.token),
   );
   const post = response.data

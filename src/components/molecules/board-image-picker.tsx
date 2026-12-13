@@ -15,23 +15,36 @@ type PickedImage = {
   id: string;
   url: string;
   name: string;
-  file: File;
+  file?: File;
 };
 
-export function BoardImagePicker() {
+export function BoardImagePicker({
+  initialImages,
+  onUploading,
+}: { initialImages?: string[]; onUploading?: (busy: boolean) => void } = {}) {
+  const initial = (initialImages ?? [])
+    .filter((url) => url.startsWith('/api/media/'))
+    .map((url, index) => ({
+      id: url.slice('/api/media/'.length),
+      url,
+      name: `기존 사진 ${index + 1}`,
+    }));
+  const [busy, setBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const itemsRef = useRef<PickedImage[]>([]);
-  const [items, setItems] = useState<PickedImage[]>([]);
+  const [items, setItems] = useState<PickedImage[]>(initial);
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
     itemsRef.current = items;
     const input = inputRef.current;
-    if (!input) return;
+    if (!input || initialImages) return;
     const data = new DataTransfer();
-    items.forEach((item) => data.items.add(item.file));
+    items.forEach((item) => {
+      if (item.file) data.items.add(item.file);
+    });
     input.files = data.files;
-  }, [items]);
+  }, [items, initialImages]);
 
   useEffect(() => {
     return () => {
@@ -41,38 +54,47 @@ export function BoardImagePicker() {
 
   async function add(list: FileList | null) {
     const files = [...(list ?? [])];
-    if (files.length === 0) return;
-    const room = maxCount - itemsRef.current.length;
-    const next: PickedImage[] = [];
-    let skipped = '';
-    for (const file of files) {
-      if (next.length >= room) {
-        skipped = 'JPG·PNG·WEBP만, 장당 10MB 이하로 최대 5장까지 올릴 수 있어요.';
-        break;
+    if (files.length === 0 || busy) return;
+    setBusy(true);
+    onUploading?.(true);
+    try {
+      const room = maxCount - itemsRef.current.length;
+      const next: PickedImage[] = [];
+      let skipped = '';
+      for (const file of files) {
+        if (next.length >= room) {
+          skipped = 'JPG·PNG·WEBP만, 장당 10MB 이하로 최대 5장까지 올릴 수 있어요.';
+          break;
+        }
+        if (!allowed.has(file.type) || file.size > maxBytes) {
+          skipped = 'JPG·PNG·WEBP만, 장당 10MB 이하로 최대 5장까지 올릴 수 있어요.';
+          continue;
+        }
+        const data = new FormData();
+        data.set('file', file);
+        data.set('usage', 'POST_ATTACHMENT');
+        const uploaded = await uploadMediaFile(data);
+        if (!uploaded.ok) {
+          skipped = uploaded.message;
+          continue;
+        }
+        next.push({ id: uploaded.mediaId, url: URL.createObjectURL(file), name: file.name, file });
       }
-      if (!allowed.has(file.type) || file.size > maxBytes) {
-        skipped = 'JPG·PNG·WEBP만, 장당 10MB 이하로 최대 5장까지 올릴 수 있어요.';
-        continue;
-      }
-      const data = new FormData();
-      data.set('file', file);
-      data.set('usage', 'POST_ATTACHMENT');
-      const uploaded = await uploadMediaFile(data);
-      if (!uploaded.ok) {
-        skipped = uploaded.message;
-        continue;
-      }
-      next.push({ id: uploaded.mediaId, url: URL.createObjectURL(file), name: file.name, file });
+      if (next.length > 0) setItems((current) => [...current, ...next]);
+      setNotice(skipped);
+    } catch {
+      setNotice('사진을 업로드하지 못했습니다. 다시 시도해 주세요.');
+    } finally {
+      if (inputRef.current) inputRef.current.value = '';
+      setBusy(false);
+      onUploading?.(false);
     }
-    if (next.length > 0) setItems((current) => [...current, ...next]);
-    setNotice(skipped);
-    if (inputRef.current) inputRef.current.value = '';
   }
 
   function remove(id: string) {
     setItems((current) => {
       const gone = current.find((item) => item.id === id);
-      if (gone) URL.revokeObjectURL(gone.url);
+      if (gone?.file) URL.revokeObjectURL(gone.url);
       return current.filter((item) => item.id !== id);
     });
     setNotice('');
@@ -89,6 +111,7 @@ export function BoardImagePicker() {
       {items.length === 0 ? (
         <button
           type="button"
+          disabled={busy}
           onClick={() => inputRef.current?.click()}
           className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-[#e6d8d2] bg-[#faf6f2] px-4 py-4 text-left"
         >
@@ -126,6 +149,7 @@ export function BoardImagePicker() {
             <button
               type="button"
               aria-label="사진 추가"
+              disabled={busy}
               onClick={() => inputRef.current?.click()}
               className="flex size-20 flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-[#e6d8d2] bg-[#faf6f2]"
             >
@@ -137,6 +161,12 @@ export function BoardImagePicker() {
           ) : null}
         </div>
       )}
+      {busy && <Text size="caption">사진 업로드 중…</Text>}
+      {initialImages &&
+        (initial.length !== items.length ||
+          items.some((item, i) => item.id !== initial[i]?.id)) && (
+          <input type="hidden" name="mediaChanged" value="1" />
+        )}
       {notice ? (
         <Text size="caption" tone="danger">
           {notice}
@@ -148,7 +178,8 @@ export function BoardImagePicker() {
       <input
         ref={inputRef}
         type="file"
-        name="images"
+        disabled={busy}
+        name={initialImages ? undefined : 'images'}
         accept="image/jpeg,image/png,image/webp"
         multiple
         className="sr-only"

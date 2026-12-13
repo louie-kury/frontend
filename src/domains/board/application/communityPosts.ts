@@ -35,7 +35,7 @@ export async function reviseCommunityPost(
   port: BoardPort,
   session: ApiSession,
   postId: string,
-  input: { title: string; content: string },
+  input: { title: string; content: string; mediaIds?: string[] },
   viewer?: ViewerName | null,
 ) {
   const result = await port.updatePost(session, postId, input);

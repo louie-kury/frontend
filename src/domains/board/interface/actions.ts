@@ -159,14 +159,26 @@ export async function updateCommunityPost(formData: FormData) {
     redirect(`/login?callbackUrl=${encodeURIComponent(back)}`);
   }
   const viewer = await currentViewer();
+  const mediaIds = formData.has('mediaChanged')
+    ? formData.getAll('mediaIds').map(String)
+    : undefined;
+  if (
+    mediaIds &&
+    (mediaIds.length > 5 ||
+      new Set(mediaIds).size !== mediaIds.length ||
+      mediaIds.some((id) => !uuid.test(id)))
+  ) {
+    redirect(`${back}?error=media`);
+  }
   const updated = await reviseCommunityPost(
     boardGateway,
     session,
     id,
-    { title, content: body },
+    { title, content: body, mediaIds },
     viewer,
   );
   if (!updated.ok) {
+    if (mediaIds) redirect(`${back}?error=media`);
     redirect(`${back}?error=failed`);
   }
   revalidatePath('/community');
