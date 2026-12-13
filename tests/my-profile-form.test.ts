@@ -27,18 +27,35 @@ function formHarness(save: (input: unknown) => Promise<ProfileSaveResult>) {
   const slots: unknown[] = [];
   let cursor = 0;
   const routes: string[] = [];
+  function useState<T>(initial: T) {
+    const index = cursor++;
+    if (!(index in slots)) slots[index] = initial;
+    return [
+      slots[index],
+      (value: T | ((current: T) => T)) => {
+        slots[index] =
+          typeof value === 'function' ? (value as (current: T) => T)(slots[index] as T) : value;
+      },
+    ];
+  }
   const output = { exports: {} as { MyProfileForm: (props: unknown) => unknown } };
   const dependencies: Record<string, unknown> = {
     '@/domains/my/domain/profileChanges': profileChanges,
     react: {
-      startTransition: (action: () => unknown) => action(),
-      useState: <T>(initial: T) => {
+      useState,
+      useTransition: () => {
         const index = cursor++;
-        if (!(index in slots)) slots[index] = initial;
+        if (!(index in slots)) slots[index] = { active: 0 };
+        const transition = slots[index] as { active: number };
         return [
-          slots[index],
-          (value: T) => {
-            slots[index] = value;
+          transition.active > 0,
+          async (action: () => unknown) => {
+            transition.active++;
+            try {
+              await action();
+            } finally {
+              transition.active--;
+            }
           },
         ];
       },
@@ -138,9 +155,18 @@ test('화면은 중복 제출을 막고 부분 성공 후 실패 입력만 재�
   form.change('name', ' 새성명 ');
   form.change('nickname', '새닉네임');
   const saving = form.submit();
+  assert.equal(form.disabled(), true);
   await form.submit();
   assert.equal(calls.length, 1);
   assert.equal(form.disabled(), true);
+  form.change('name', '저장 중 새 성명');
+  form.change('nickname', '대기중닉네임');
+  form.change('phoneNumber', '01099998888');
+  form.change('address', '저장 중 새 주소');
+  assert.equal(form.field('name').value, ' 새성명 ');
+  assert.equal(form.field('nickname').value, '새닉네임');
+  assert.equal(form.field('phoneNumber').value, '');
+  assert.equal(form.field('address').value, '');
   complete({
     ok: false,
     message: '계정 정보는 저장했습니다. 닉네임 저장 실패',

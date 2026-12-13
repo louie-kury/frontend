@@ -1,8 +1,12 @@
 'use client';
 
-import { startTransition, useRef, useState } from 'react';
+import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { changedProfile, profileChangesSchema } from '@/domains/my/domain/profileChanges';
+import {
+  changedProfile,
+  profileChangesSchema,
+  type ProfileDraft,
+} from '@/domains/my/domain/profileChanges';
 import { myProfile } from '@/domains/my/domain/catalog';
 import type { AccountSnapshot } from '@/domains/my/application/port';
 import { saveProfile } from '@/domains/my/interface/actions';
@@ -39,7 +43,7 @@ export function MyProfileForm({
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const submitting = useRef(false);
-  const [pending, setPending] = useState(false);
+  const [pending, startTransition] = useTransition();
   const [saveMessage, setSaveMessage] = useState('');
   const [baseline, setBaseline] = useState({
     name: account?.name ?? '',
@@ -54,6 +58,11 @@ export function MyProfileForm({
   const [photoError, setPhotoError] = useState('');
   const [emailLocal = '', emailDomain = ''] = account?.email.split('@') ?? [];
   const placeholder = account ? '미등록' : '조회 불가';
+
+  function updateDraft(field: keyof ProfileDraft, value: string) {
+    if (submitting.current) return;
+    setDraft((current) => ({ ...current, [field]: value }));
+  }
 
   async function onSave(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -70,7 +79,6 @@ export function MyProfileForm({
       return;
     }
     submitting.current = true;
-    setPending(true);
     setSaveMessage('');
     try {
       const result = await saveProfile(parsed.data);
@@ -103,7 +111,6 @@ export function MyProfileForm({
       setSaveMessage('저장 결과를 확인할 수 없습니다. 내 정보를 다시 조회한 후 재시도해 주세요.');
     } finally {
       submitting.current = false;
-      setPending(false);
     }
   }
 
@@ -202,7 +209,7 @@ export function MyProfileForm({
               name="name"
               aria-label="성명"
               value={draft.name}
-              onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+              onChange={(event) => updateDraft('name', event.target.value)}
               disabled={!account}
               aria-describedby="profile-save-message name-help"
               placeholder={placeholder}
@@ -217,7 +224,7 @@ export function MyProfileForm({
             <input
               name="nickname"
               value={draft.nickname}
-              onChange={(event) => setDraft({ ...draft, nickname: event.target.value })}
+              onChange={(event) => updateDraft('nickname', event.target.value)}
               disabled={!nickname}
               aria-label="닉네임"
               aria-describedby="profile-save-message"
@@ -231,7 +238,7 @@ export function MyProfileForm({
               name="phoneNumber"
               aria-label="연락처"
               value={draft.phoneNumber}
-              onChange={(event) => setDraft({ ...draft, phoneNumber: event.target.value })}
+              onChange={(event) => updateDraft('phoneNumber', event.target.value)}
               disabled={!account}
               inputMode="tel"
               aria-describedby="profile-save-message phone-help"
@@ -248,7 +255,7 @@ export function MyProfileForm({
               name="address"
               aria-label="주소"
               value={draft.address}
-              onChange={(event) => setDraft({ ...draft, address: event.target.value })}
+              onChange={(event) => updateDraft('address', event.target.value)}
               disabled={!account}
               aria-describedby="profile-save-message address-help"
               placeholder={placeholder}
