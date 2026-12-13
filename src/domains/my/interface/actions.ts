@@ -1,0 +1,220 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import {
+  loadAccount,
+  loadPet,
+  loadPetCatalog,
+  loadPets,
+  loadProfile,
+  registerPet,
+  removePets,
+  savePetChanges,
+} from '@/domains/my/application/profilePets';
+import type { PetDraft } from '@/domains/my/application/port';
+import { accountGateway, memberGateway, petGateway } from '@/domains/my/composition';
+import { readApiSession } from '@/lib/apiSession';
+import {
+  saveProfileChanges,
+  type ProfileSaveResult,
+} from '@/domains/my/application/saveProfileChanges';
+
+function text(formData: FormData, key: string) {
+  return String(formData.get(key) ?? '').trim();
+}
+
+export async function loadMyProfilePage() {
+  const session = await readApiSession();
+  if (!session) {
+    return {
+      ok: false as const,
+      profile: null,
+      message: '아이디로 로그인하면 프로필을 불러옵니다.',
+    };
+  }
+  const result = await loadProfile(memberGateway, session);
+  if (!result.ok) return { ok: false as const, profile: null, message: result.message };
+  return {
+    ok: true as const,
+    profile: result.profile,
+    message: result.profile ? '' : '등록된 프로필이 없습니다.',
+  };
+}
+
+export async function loadMyAccountPage() {
+  const session = await readApiSession();
+  if (!session) {
+    return { account: null, message: '로그인한 후 계정 정보를 확인해 주세요.' };
+  }
+  const result = await loadAccount(accountGateway, session);
+  if (!result.ok) return { account: null, message: result.message };
+  return { account: result.account, message: '' };
+}
+
+export async function loadPetOptions() {
+  const result = await loadPetCatalog(petGateway);
+  if (!result.ok) {
+    return { ok: false as const, species: [], breeds: [], message: result.message };
+  }
+  return { ok: true as const, ...result.catalog, message: '' };
+}
+
+export async function loadMyPetsPage() {
+  const session = await readApiSession();
+  if (!session) {
+    return {
+      ok: false as const,
+      pets: [],
+      signedOut: true,
+      replaced: false,
+      message: '아이디로 로그인하면 반려동물을 불러옵니다.',
+    };
+  }
+  const result = await loadPets(petGateway, session);
+  if (!result.ok) {
+    return {
+      ok: false as const,
+      pets: [],
+      signedOut: false,
+      replaced: result.access === 'replaced',
+      message: result.message,
+    };
+  }
+  return { ok: true as const, pets: result.pets, signedOut: false, replaced: false, message: '' };
+}
+
+export async function loadMyPetPage(petId: string) {
+  const session = await readApiSession();
+  if (!session)
+    return { ok: false as const, pet: null, message: '아이디로 로그인하면 반려동물을 불러옵니다.' };
+  const result = await loadPet(petGateway, session, petId);
+  if (!result.ok) return { ok: false as const, pet: null, message: result.message };
+  return { ok: true as const, pet: result.pet, message: '' };
+}
+
+export async function deleteMyPets(petIds: string[]) {
+  const session = await readApiSession();
+  if (!session) return { ok: false as const, message: '아이디로 로그인하면 삭제할 수 있습니다.' };
+  const result = await removePets(petGateway, session, petIds);
+  if (!result.ok) return result;
+  revalidatePath('/my/pets');
+  revalidatePath('/my');
+  return { ok: true as const, message: '' };
+}
+
+function petDraft(formData: FormData, name: string): PetDraft | null {
+  const speciesId = text(formData, 'speciesId');
+  const breedId = text(formData, 'breedId');
+  const gender = text(formData, 'gender');
+  const neutered = text(formData, 'neutered');
+  if (!speciesId || !breedId || !neutered || (gender !== '남' && gender !== '여')) return null;
+  const weight = Number(text(formData, 'weight'));
+  const birth = text(formData, 'birth');
+  return {
+    name,
+    speciesId,
+    breedId,
+    sex: gender === '남' ? 'MALE' : 'FEMALE',
+    neutered: neutered === '완료' || neutered === '진행',
+    weight: Number.isFinite(weight) && weight > 0 ? Math.round(weight * 1000) / 1000 : null,
+    birth: /^\d{4}-\d{2}-\d{2}$/.test(birth) ? birth : null,
+    profileMediaId: text(formData, 'profileMediaId') || null,
+  };
+}
+
+export async function savePet(formData: FormData) {
+  const id = text(formData, 'id');
+  const name = text(formData, 'name');
+  const back = text(formData, 'back') || (id ? `/my/pets/${id}` : '/my/pets/new');
+  if (name.length < 2 || name.length > 8 || !/^[\p{Script=Hangul}a-zA-Z0-9]+$/u.test(name)) {
+    redirect(`${back}?error=name`);
+  }
+  const draft = petDraft(formData, name);
+  if (!draft || draft.weight == null) {
+    redirect(`${back}?error=required`);
+  }
+  const session = await readApiSession();
+  if (!session) {
+    redirect(`/login?callbackUrl=${encodeURIComponent(back)}`);
+  }
+  const saved = id
+    ? await savePetChanges(petGateway, session, id, draft)
+    : await registerPet(petGateway, session, draft);
+  if (!saved.ok) {
+    redirect(`${back}?error=failed`);
+  }
+  revalidatePath('/my/pets');
+  if (id) revalidatePath(`/my/pets/${id}`);
+  revalidatePath('/my');
+  revalidatePath('/');
+  redirect('/my/pets?notice=saved');
+}
+
+export async function saveProfile(input: unknown): Promise<ProfileSaveResult> {
+  const session = await readApiSession();
+  if (!session) {
+    return { ok: false, message: '다시 로그인한 후 정보를 수정해 주세요.' };
+  }
+  const result = await saveProfileChanges(accountGateway, memberGateway, session, input);
+  if (result.account || result.profile) {
+    revalidatePath('/my/profile');
+    revalidatePath('/my/profile/edit');
+    revalidatePath('/my');
+  }
+  return result;
+}
+
+export async function chargePoints(formData: FormData) {
+  if (!text(formData, 'pack')) {
+    redirect('/my/points/charge?error=pack');
+  }
+  redirect('/my/points?notice=charged');
+}
+
+export async function requestRefund(formData: FormData) {
+  const amount = Number(text(formData, 'amount').replace(/,/g, ''));
+  if (!Number.isFinite(amount) || amount < 100) {
+    redirect('/my/points/refund?error=amount');
+  }
+  if (!text(formData, 'reason')) {
+    redirect('/my/points/refund?error=reason');
+  }
+  redirect('/my/points?notice=refund');
+}
+
+export async function saveReview(formData: FormData) {
+  const body = text(formData, 'body');
+  if (body.length < 1) {
+    redirect('/my/reviews?error=review');
+  }
+  redirect('/my/reviews?notice=review&tab=done');
+}
+
+export async function saveInquiry(formData: FormData) {
+  const id = text(formData, 'id');
+  const back = id ? `/my/inquiries/${id}/edit` : '/my/inquiries/new';
+  if (!text(formData, 'title') || !text(formData, 'category') || !text(formData, 'body')) {
+    redirect(`${back}?error=required`);
+  }
+  redirect(id ? `/my/inquiries/${id}?notice=saved` : '/my/inquiries?notice=saved');
+}
+
+export async function changePassword(formData: FormData) {
+  const next = text(formData, 'next');
+  const confirm = text(formData, 'confirm');
+  if (!text(formData, 'current') || next.length < 8) {
+    redirect('/my/settings/password?error=rule');
+  }
+  if (next !== confirm) {
+    redirect('/my/settings/password?error=mismatch');
+  }
+  redirect('/my/settings?notice=password');
+}
+
+export async function withdrawAccount(formData: FormData) {
+  if (formData.get('agree') !== 'yes') {
+    redirect('/my/settings/withdraw?error=agree');
+  }
+  redirect('/?notice=withdrawn');
+}
