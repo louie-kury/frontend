@@ -5,11 +5,17 @@ import { formatPostedAt, type FeedResult } from '@/domains/board/domain/feed';
 import type { ApiSession } from '@/lib/apiSession';
 import { springFetch } from '@/lib/fetchClients';
 
-const commentSchema = z.object({
+const createdCommentSchema = z.object({
   commentUuid: z.string().uuid(),
   postUuid: z.string().uuid(),
   parentCommentUuid: z.string().uuid().nullable(),
   depth: z.number().int().min(1).max(4),
+  authorUuid: z.string().uuid(),
+  content: z.string(),
+});
+
+const commentSchema = createdCommentSchema.extend({
+  authorUuid: z.string().uuid().nullable(),
   author: z
     .object({
       memberUuid: z.string(),
@@ -17,7 +23,7 @@ const commentSchema = z.object({
       nickname: z.string().nullish(),
       profileImageUrl: z.string().nullish(),
     })
-    .nullable(),
+    .nullish(),
   content: z.string().nullable(),
   createdAt: z.string(),
   deleted: z.boolean(),
@@ -41,7 +47,9 @@ function toComment(
     parentId: dto.parentCommentUuid,
     authorName: dto.author?.displayName || dto.author?.nickname || '작성자',
     authorPhoto: dto.author?.profileImageUrl ?? undefined,
-    mine: Boolean(session?.accountId && session.accountId === dto.author?.memberUuid),
+    mine: Boolean(
+      session?.accountId && session.accountId === (dto.authorUuid ?? dto.author?.memberUuid),
+    ),
     body: dto.deleted ? '삭제된 댓글입니다.' : (dto.content ?? ''),
     at: formatPostedAt(dto.createdAt),
     likes: dto.likeCount,
@@ -121,7 +129,7 @@ export async function postComment(
   if (!response.success) {
     return { ok: false, message: response.message || '댓글을 등록하지 못했습니다.' };
   }
-  const parsed = commentSchema.safeParse(response.data);
+  const parsed = createdCommentSchema.safeParse(response.data);
   if (
     !parsed.success ||
     parsed.data.postUuid !== postId ||
@@ -132,5 +140,17 @@ export async function postComment(
       message: '등록 결과를 확인하지 못했습니다. 새로고침해 댓글을 확인해 주세요.',
     };
   }
-  return { ok: true, items: toComment(parsed.data, session) };
+  return {
+    ok: true,
+    items: toComment(
+      {
+        ...parsed.data,
+        createdAt: new Date().toISOString(),
+        deleted: false,
+        likeCount: 0,
+        replyCount: 0,
+      },
+      session,
+    ),
+  };
 }
