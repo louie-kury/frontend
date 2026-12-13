@@ -14,7 +14,13 @@ import {
   type CommunityPostView,
   type FeedResult,
 } from '@/domains/board/domain/feed';
-import type { CommentPage, CommentSort, CommunityComment } from '@/domains/board/domain/comments';
+import {
+  mergeCommentPage,
+  publicationNotice,
+  type CommentPage,
+  type CommentSort,
+  type CommunityComment,
+} from '@/domains/board/domain/comments';
 import { consultShareId, type ConsultShareDraft } from '@/domains/board/domain/share';
 import { deleteCommunityPost } from '@/domains/board/interface/actions';
 import {
@@ -167,7 +173,7 @@ export function CommunityDetail({
     pinThread();
   }
 
-  async function runCommentRequest(task: () => Promise<void>, onError: () => void) {
+  async function runCommentRequest(task: () => Promise<unknown>, onError: () => void) {
     if (commentRequest.current) return;
     commentRequest.current = true;
     setCommentPending(true);
@@ -181,33 +187,46 @@ export function CommunityDetail({
     }
   }
 
+  async function fetchComments(parentId: string | null, page: number, nextSort: CommentSort) {
+    setCommentError('');
+    setPublishNotice('');
+    const result = await loadCommunityComments(id, parentId, page, nextSort, page === 0);
+    if (!result.ok) {
+      setCommentError(result.message);
+      return null;
+    }
+    if (result.commentCount === null) {
+      setCommentError('댓글 수를 불러오지 못했습니다. 새로고침해 주세요.');
+    } else if (result.commentCount !== undefined) {
+      setCommentCount(result.commentCount);
+    }
+    if (parentId) {
+      setReplies((current) => ({
+        ...current,
+        [parentId]: mergeCommentPage(page > 0 ? current[parentId] : undefined, result.items),
+      }));
+      setOpenReplies((current) => ({ ...current, [parentId]: true }));
+    } else {
+      setSort(nextSort);
+      setComments((current) => mergeCommentPage(page > 0 ? current : undefined, result.items));
+      if (page === 0) {
+        setReplies({});
+        setOpenReplies({});
+      }
+    }
+    return result.items;
+  }
+
   function loadComments(parentId: string | null, page: number, nextSort = sort) {
     return runCommentRequest(
-      async () => {
-        setCommentError('');
-        const result = await loadCommunityComments(id, parentId, page, nextSort);
-        if (!result.ok) {
-          setCommentError(result.message);
-          return;
-        }
-        if (parentId) {
-          setReplies((current) => ({
-            ...current,
-            [parentId]: mergeCommentPage(page > 0 ? current[parentId] : undefined, result.items),
-          }));
-          setOpenReplies((current) => ({ ...current, [parentId]: true }));
-          return;
-        }
-        setSort(nextSort);
-        setComments((current) => mergeCommentPage(page > 0 ? current : undefined, result.items));
-      },
+      () => fetchComments(parentId, page, nextSort),
       () => setCommentError('댓글을 불러오지 못했습니다. 다시 시도해 주세요.'),
     );
   }
 
   function toggleReplies(parentId: string) {
-    if (openReplies[parentId] || replies[parentId]) {
-      setOpenReplies((current) => ({ ...current, [parentId]: !current[parentId] }));
+    if (openReplies[parentId]) {
+      setOpenReplies((current) => ({ ...current, [parentId]: false }));
       return;
     }
     void loadComments(parentId, 0);
@@ -230,49 +249,14 @@ export function CommunityDetail({
           return;
         }
 
-        const added = result.items;
         pendingSubmissions.current.delete(draft);
         setText('');
         setReplyTo(null);
         setFocused(false);
         fieldRef.current?.blur();
-        if (result.commentCount === null) {
-          setPublishError('댓글을 등록했지만 댓글 수를 불러오지 못했습니다.');
-        } else {
-          setCommentCount(result.commentCount);
-        }
-
-        if (parentId) {
-          setComments((current) => increaseReplyCount(current, parentId));
-          setReplies((current) =>
-            Object.fromEntries(
-              Object.entries(current).map(([key, page]) => [
-                key,
-                increaseReplyCount(page, parentId),
-              ]),
-            ),
-          );
-        }
-        const refreshed = await loadCommunityComments(id, parentId ?? null, 0, sort).catch(() => ({
-          ok: false as const,
-          message: '댓글을 불러오지 못했습니다. 다시 시도해 주세요.',
-        }));
-        const latest = refreshed.ok ? refreshed.items : { comments: [], nextPage: null };
-        if (!refreshed.ok) setCommentError(refreshed.message);
-        if (parentId) {
-          setReplies((current) => ({
-            ...current,
-            [parentId]: withAddedComment(refreshed.ok ? latest : current[parentId], added, true),
-          }));
-          setOpenReplies((current) => ({ ...current, [parentId]: true }));
-        } else if (sort === 'latest') {
-          setComments((current) => withAddedComment(refreshed.ok ? latest : current, added, false));
-        } else {
-          if (refreshed.ok) setComments(latest);
-          if (!refreshed.ok || !latest.comments.some((comment) => comment.id === added.id)) {
-            setPublishNotice('댓글을 등록했습니다. 최신순에서 확인할 수 있습니다.');
-          }
-        }
+        const order = parentId ? 'latest' : sort;
+        const page = await fetchComments(parentId ?? null, 0, order).catch(() => null);
+        setPublishNotice(publicationNotice(page, result.commentId, order));
         pinThread();
       },
       () => setPublishError('등록 결과를 확인하지 못했습니다. 새로고침해 댓글을 확인해 주세요.'),
@@ -510,9 +494,9 @@ export function CommunityDetail({
               {commentError}
             </Text>
           ) : null}
-          {comments.comments.length === 0 && !commentError ? (
+          {comments.comments.length === 0 && !commentError && !publishNotice ? (
             <Text tone="muted" className="py-8 text-center">
-              첫 댓글을 남겨 보세요.
+              {commentCount > 0 ? '댓글 목록을 다시 불러와 주세요.' : '첫 댓글을 남겨 보세요.'}
             </Text>
           ) : null}
           <div>
@@ -709,6 +693,8 @@ function CommentBlock({
   onReport: (commentId: string) => void;
 }) {
   const page = replies[comment.id];
+  const replyCount =
+    page?.totalElements ?? (page?.nextPage === null ? page.comments.length : comment.replyCount);
   const open = openReplies[comment.id];
   const likeKey = 'comment:' + comment.id;
   const toggled = Boolean(liked[likeKey]);
@@ -759,7 +745,7 @@ function CommentBlock({
           </div>
         </div>
       </div>
-      {comment.replyCount > 0 ? (
+      {replyCount > 0 ? (
         <button
           type="button"
           aria-expanded={Boolean(open)}
@@ -768,7 +754,7 @@ function CommentBlock({
           className={'mb-3 ml-4 flex items-center gap-3 py-1 ' + quiet}
         >
           <span className="h-px w-6 bg-[#e6d8d2]" aria-hidden="true" />
-          {open ? '답글 접기' : '답글 ' + comment.replyCount + '개'}
+          {open ? '답글 접기' : '답글 ' + replyCount + '개'}
         </button>
       ) : null}
       {open && page ? (
@@ -816,32 +802,6 @@ function commentRequestId() {
     hex.slice(16, 20),
     hex.slice(20),
   ].join('-');
-}
-
-function mergeCommentPage(current: CommentPage | undefined, page: CommentPage): CommentPage {
-  const comments = new Map(current?.comments.map((comment) => [comment.id, comment]));
-  for (const comment of page.comments) comments.set(comment.id, comment);
-  return { comments: [...comments.values()], nextPage: page.nextPage };
-}
-
-function withAddedComment(
-  page: CommentPage | undefined,
-  added: CommunityComment,
-  append: boolean,
-): CommentPage {
-  const current = page ?? { comments: [], nextPage: 0 };
-  if (current.comments.some((comment) => comment.id === added.id)) return current;
-  const comments = append ? [...current.comments, added] : [added, ...current.comments];
-  return { ...current, comments };
-}
-
-function increaseReplyCount(page: CommentPage, parentId: string): CommentPage {
-  return {
-    ...page,
-    comments: page.comments.map((comment) =>
-      comment.id === parentId ? { ...comment, replyCount: comment.replyCount + 1 } : comment,
-    ),
-  };
 }
 
 function resolvePost(id: string, shared?: ConsultShareDraft | null): BoardPost | undefined {
