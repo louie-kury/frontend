@@ -1,5 +1,9 @@
-import type { MemberPort, PetDraft, PetPort } from '@/domains/my/application/port';
+import type { AccountPort, MemberPort, PetDraft, PetPort } from '@/domains/my/application/port';
 import type { ApiSession } from '@/lib/apiSession';
+
+export function loadAccount(port: AccountPort, session: ApiSession) {
+  return port.readAccount(session);
+}
 
 export function loadProfile(port: MemberPort, session: ApiSession) {
   return port.readProfile(session);

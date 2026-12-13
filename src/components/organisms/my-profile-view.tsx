@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { myProfile } from '@/domains/my/domain/catalog';
-import type { ProfileSnapshot } from '@/domains/my/application/port';
+import type { AccountSnapshot, ProfileSnapshot } from '@/domains/my/application/port';
 import { myCardClass, myPrimaryClass } from '@/components/atoms/my-field';
 import { MyAvatar } from '@/components/molecules/my-avatar';
 import { MyScreen } from '@/components/templates/my-screen';
@@ -10,40 +10,52 @@ export function MyProfileView({
   notice,
   profile,
   error = '',
+  account,
+  accountError = '',
 }: {
   notice?: string;
   profile: ProfileSnapshot | null;
   error?: string;
+  account: AccountSnapshot | null;
+  accountError?: string;
 }) {
-  if (!profile) {
+  if (!profile && !account) {
     return (
       <MyScreen title="내 정보">
         <Text tone="muted">{error || '등록된 프로필이 없습니다.'}</Text>
+        {accountError ? <Text tone="danger">{accountError}</Text> : null}
       </MyScreen>
     );
   }
-  const kept = myProfile;
   return (
     <MyScreen title="내 정보" notice={notice === 'saved' ? '닉네임을 저장했습니다.' : undefined}>
-      <div className="flex flex-col items-center gap-2 py-2">
-        <MyAvatar name={profile.nickname} size={96} />
-        <Text weight="bold" className="text-lg leading-7">
-          {profile.nickname}
-        </Text>
-        {profile.statusMessage ? (
-          <Text size="caption" tone="muted">
-            {profile.statusMessage}
+      {profile ? (
+        <div className="flex flex-col items-center gap-2 py-2">
+          <MyAvatar name={profile.nickname} size={96} />
+          <Text weight="bold" className="text-lg leading-7">
+            {profile.nickname}
           </Text>
-        ) : null}
-      </div>
+          {profile.statusMessage ? (
+            <Text size="caption" tone="muted">
+              {profile.statusMessage}
+            </Text>
+          ) : null}
+        </div>
+      ) : (
+        <Text tone="muted">{error || '등록된 프로필이 없습니다.'}</Text>
+      )}
       <div className={myCardClass}>
-        <Row label="성명" value={kept.name} />
-        <Row label="닉네임" value={profile.nickname} />
-        <Row label="연락처" value={kept.phone} />
-        <Row label="주소" value={`${kept.zip} ${kept.address} ${kept.detail}`} />
-        <Row label="이메일" value={`${kept.emailLocal}@${kept.emailDomain}`} />
-        <Row label="프로필 공개" value={kept.profilePublic ? '공개' : '비공개'} />
+        <Row label="성명" value={account ? account.name : '조회 불가'} />
+        <Row label="닉네임" value={profile?.nickname ?? '조회 불가'} />
+        <Row
+          label="연락처"
+          value={account ? account.phoneNumber?.trim() || '미등록' : '조회 불가'}
+        />
+        <Row label="주소" value={account ? account.address?.trim() || '미등록' : '조회 불가'} />
+        <Row label="이메일" value={account ? account.email : '조회 불가'} />
+        <Row label="프로필 공개" value={myProfile.profilePublic ? '공개' : '비공개'} />
       </div>
+      {accountError ? <Text tone="danger">{accountError}</Text> : null}
       <Link href="/my/profile/edit" className={myPrimaryClass}>
         수정
       </Link>
