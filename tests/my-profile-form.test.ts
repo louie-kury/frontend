@@ -31,6 +31,7 @@ function formHarness(
   const slots: unknown[] = [];
   let cursor = 0;
   const routes: string[] = [];
+  const focusEvents: unknown[] = [];
   function useState<T>(initial: T) {
     const index = cursor++;
     if (!(index in slots)) slots[index] = initial;
@@ -65,7 +66,24 @@ function formHarness(
       },
       useRef: <T>(initial: T) => {
         const index = cursor++;
-        if (!(index in slots)) slots[index] = { current: initial };
+        if (!(index in slots))
+          slots[index] = {
+            current:
+              initial === null
+                ? {
+                    querySelector(selector: string) {
+                      return {
+                        scrollIntoView(options: unknown) {
+                          focusEvents.push(['scroll', selector, options]);
+                        },
+                        focus(options: unknown) {
+                          focusEvents.push(['focus', selector, options]);
+                        },
+                      };
+                    },
+                  }
+                : initial,
+          };
         return slots[index];
       },
     },
@@ -111,7 +129,10 @@ function formHarness(
   }
   return {
     routes,
+    focusEvents,
     field: (name: string) => find((_type, props) => props.name === name),
+    fieldError: (name: string) =>
+      find((_type, props) => props.id === `profile-${name}-error`).children,
     message: () => find((_type, props) => props.id === 'profile-save-message').children,
     footerMessage: () =>
       find(
@@ -138,7 +159,7 @@ function formHarness(
   };
 }
 
-test('빈 값과 12자리 연락처는 저장 버튼을 누르면 확인창 대신 고정 푸터에 오류를 표시한다', () => {
+test('빈 값과 12자리 연락처는 확인창 대신 해당 입력칸에 오류를 표시한다', () => {
   const registered = { ...account, phoneNumber: '01012345678', address: '기존 주소' };
   for (const [field, value, expected] of [
     ['name', '', /성명/],
@@ -152,20 +173,27 @@ test('빈 값과 12자리 연락처는 저장 버튼을 누르면 확인창 대�
     }, registered);
     form.change(field, value);
     form.pressSave();
-    assert.match(String(form.footerMessage()), expected);
+    assert.match(String(form.fieldError(field)), expected);
+    assert.equal(form.footerMessage(), '');
+    assert.equal(form.field(field)['aria-invalid'], true);
+    assert.ok(String(form.field(field)['aria-describedby']).includes(`profile-${field}-error`));
     assert.equal(form.confirmationOpen(), false);
     assert.equal(form.field(field).value, value);
   }
 });
 
-test('입력을 고치면 이전 안내를 지우고 저장 확인창을 연다', () => {
+test('입력을 고치면 해당 오류를 즉시 해제하고 저장 확인창을 연다', () => {
   const form = formHarness(async () => {
     throw new Error('확인 전에는 저장하지 않습니다.');
   });
   form.change('phoneNumber', '010123456789');
   form.pressSave();
-  assert.match(String(form.footerMessage()), /숫자 11자리/);
+  assert.match(String(form.fieldError('phoneNumber')), /숫자 11자리/);
+  form.change('phoneNumber', '010');
+  assert.equal(form.field('phoneNumber')['aria-invalid'], true);
   form.change('phoneNumber', '01012345678');
+  assert.equal(form.field('phoneNumber')['aria-invalid'], false);
+  assert.equal(String(form.field('phoneNumber')['aria-describedby']).trim(), 'phone-help');
   form.pressSave();
   assert.equal(form.footerMessage(), '');
   assert.equal(form.confirmationOpen(), true);
@@ -179,8 +207,58 @@ test('화면은 변경 없음·입력 오류에서 서버를 호출하지 않고
   assert.equal(form.message(), '변경된 정보가 없습니다.');
   form.change('phoneNumber', '010-1234-5678');
   await form.submit();
-  assert.match(String(form.message()), /숫자 11자리/);
+  assert.match(String(form.fieldError('phoneNumber')), /숫자 11자리/);
+  assert.equal(form.message(), '');
   assert.equal(form.field('phoneNumber').value, '010-1234-5678');
+});
+
+test('동시 오류를 모두 표시하고 화면 순서상 첫 입력칸을 스크롤한 뒤 포커스한다', () => {
+  const form = formHarness(async () => {
+    throw new Error('호출하면 안 됩니다.');
+  });
+  form.change('name', ' ');
+  form.change('nickname', '!');
+  form.change('phoneNumber', '010123456789');
+  form.change('address', ' ');
+  form.pressSave();
+  for (const field of ['name', 'nickname', 'phoneNumber', 'address']) {
+    assert.equal(form.field(field)['aria-invalid'], true);
+    assert.ok(form.fieldError(field));
+    assert.match(String(form.field(field).className), /aria-invalid:border/);
+  }
+  assert.deepEqual(form.focusEvents, [
+    ['scroll', 'input[name="name"]', { block: 'center' }],
+    ['focus', 'input[name="name"]', { preventScroll: true }],
+  ]);
+  form.change('name', '김길동');
+  assert.equal(form.field('name')['aria-invalid'], false);
+  assert.equal(form.field('phoneNumber')['aria-invalid'], true);
+  form.focusEvents.length = 0;
+  form.pressSave();
+  assert.deepEqual(form.focusEvents[1], [
+    'focus',
+    'input[name="nickname"]',
+    { preventScroll: true },
+  ]);
+});
+
+test('오류를 정정한 뒤 정상 저장하며 미등록 연락처와 주소는 전송하지 않는다', async () => {
+  const calls: unknown[] = [];
+  const form = formHarness(async (input) => {
+    calls.push(input);
+    return { ok: true, message: '저장 완료', account: { ...account, name: '새성명' } };
+  });
+  form.change('name', '');
+  form.pressSave();
+  assert.equal(form.field('nickname')['aria-invalid'], false);
+  assert.equal(form.field('phoneNumber')['aria-invalid'], false);
+  assert.equal(form.field('address')['aria-invalid'], false);
+  form.change('name', '새성명');
+  form.pressSave();
+  assert.equal(form.confirmationOpen(), true);
+  await form.submit();
+  assert.deepEqual(calls, [{ account: { name: '새성명' } }]);
+  assert.deepEqual(form.routes, ['/my/profile?notice=saved']);
 });
 
 test('화면은 중복 제출을 막고 부분 성공 후 실패 입력만 재전송한다', async () => {
@@ -228,9 +306,21 @@ test('화면은 중복 제출을 막고 부분 성공 후 실패 입력만 재�
   assert.equal(form.field('name').value, '새성명');
   assert.equal(form.field('nickname').value, '새닉네임');
   assert.deepEqual(form.routes, []);
+  assert.equal(form.footerMessage(), '계정 정보는 저장했습니다. 닉네임 저장 실패');
   await form.submit();
   assert.deepEqual(calls[1], { account: {}, nickname: '새닉네임' });
   assert.deepEqual(form.routes, ['/my/profile?notice=saved']);
+});
+
+test('인증 만료와 서버 장애는 필드 오류 없이 저장 버튼 위에 표시한다', async () => {
+  for (const message of ['인증이 만료되었습니다.', '서버 장애로 저장하지 못했습니다.']) {
+    const form = formHarness(async () => ({ ok: false, message }));
+    form.change('name', '새성명');
+    await form.submit();
+    assert.equal(form.footerMessage(), message);
+    assert.equal(form.field('name')['aria-invalid'], false);
+    assert.deepEqual(form.routes, []);
+  }
 });
 
 test('예상하지 못한 요청 실패에도 편집값을 유지하고 재조회를 안내한다', async () => {
