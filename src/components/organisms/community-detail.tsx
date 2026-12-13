@@ -57,6 +57,7 @@ export function CommunityDetail({
 }) {
   const router = useRouter();
   const { hasApiSession, isLoggedIn } = useAuth();
+  const loginUrl = `/login?callbackUrl=${encodeURIComponent(`/community/${id}`)}`;
   const [, startTransition] = useTransition();
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const post = remote ? toBoardPost(remote) : remote === null ? undefined : resolvePost(id, shared);
@@ -205,10 +206,6 @@ export function CommunityDetail({
   }
 
   function toggleReplies(parentId: string) {
-    if (!hasApiSession) {
-      setCommentError('아이디로 로그인하면 답글을 볼 수 있습니다.');
-      return;
-    }
     if (openReplies[parentId] || replies[parentId]) {
       setOpenReplies((current) => ({ ...current, [parentId]: !current[parentId] }));
       return;
@@ -289,10 +286,7 @@ export function CommunityDetail({
       notice={notice === 'saved' ? '글을 수정했습니다.' : undefined}
       footer={
         remote && !hasApiSession ? (
-          <Link
-            href={`/login?callbackUrl=${encodeURIComponent(`/community/${id}`)}`}
-            className={textClass({ tone: 'brand' })}
-          >
+          <Link href={loginUrl} className={textClass({ tone: 'brand' })}>
             {isLoggedIn
               ? '아이디로 로그인하면 댓글과 답글을 남길 수 있습니다.'
               : '로그인하고 댓글 남기기'}
@@ -424,7 +418,9 @@ export function CommunityDetail({
             <button
               type="button"
               aria-pressed={pressed}
-              onClick={() => toggleBoardLike(`post:${post.id}`)}
+              onClick={() =>
+                hasApiSession ? toggleBoardLike(`post:${post.id}`) : router.push(loginUrl)
+              }
               className={textClass({
                 size: 'caption',
                 tone: pressed ? 'accent' : 'muted',
@@ -530,7 +526,8 @@ export function CommunityDetail({
                 pending={commentPending}
                 onToggle={toggleReplies}
                 onMore={(parentId, page) => void loadComments(parentId, page)}
-                onReply={hasApiSession ? beginReply : undefined}
+                onReply={hasApiSession ? beginReply : () => router.push(loginUrl)}
+                onLike={hasApiSession ? toggleBoardLike : () => router.push(loginUrl)}
                 onReport={(targetId) =>
                   openReport({ targetType: 'COMMENT', targetId, label: '댓글 신고' })
                 }
@@ -696,6 +693,7 @@ function CommentBlock({
   pending,
   onToggle,
   onMore,
+  onLike,
   onReply,
   onReport,
 }: {
@@ -706,7 +704,8 @@ function CommentBlock({
   pending: boolean;
   onToggle: (id: string) => void;
   onMore: (id: string, page: number) => void;
-  onReply?: (comment: CommunityComment) => void;
+  onLike: (key: string) => void;
+  onReply: (comment: CommunityComment) => void;
   onReport: (commentId: string) => void;
 }) {
   const page = replies[comment.id];
@@ -733,7 +732,7 @@ function CommentBlock({
             <button
               type="button"
               aria-pressed={pressed}
-              onClick={() => toggleBoardLike(likeKey)}
+              onClick={() => onLike(likeKey)}
               className={textClass({
                 size: 'caption',
                 tone: pressed ? 'accent' : 'muted',
@@ -742,7 +741,7 @@ function CommentBlock({
             >
               좋아요 {Math.max(0, likeCount)}
             </button>
-            {comment.canReply && onReply ? (
+            {comment.canReply ? (
               <button
                 type="button"
                 disabled={pending}
@@ -784,6 +783,7 @@ function CommentBlock({
               pending={pending}
               onToggle={onToggle}
               onMore={onMore}
+              onLike={onLike}
               onReply={onReply}
               onReport={onReport}
             />

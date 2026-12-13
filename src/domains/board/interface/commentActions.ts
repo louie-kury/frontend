@@ -34,9 +34,6 @@ export async function loadCommunityComments(
     return { ok: false as const, message: '댓글 요청을 확인해 주세요.' };
   }
   const session = await readApiSession();
-  if (parentId && !session) {
-    return { ok: false as const, message: '로그인하면 답글을 볼 수 있습니다.' };
-  }
   return getCommentPage(postId, parentId, page, sort, session);
 }
 
