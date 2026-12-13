@@ -188,7 +188,7 @@ test('기존 Member 닉네임 저장 요청에는 계정 정보를 추가하지 
     message: '',
     data: profile,
   }));
-  assert.deepEqual(await springMemberAdapter.updateNickname(session, '새닉네임'), {
+  assert.deepEqual(await springMemberAdapter.updateProfile(session, { nickname: '새닉네임' }), {
     ok: true,
     profile,
   });

@@ -25,6 +25,7 @@ async function Loader() {
         name={user ?? undefined}
         logout={user ? <LogoutButton /> : null}
         nickname={profile?.profile?.nickname ?? ''}
+        profileImageUrl={profile?.profile?.profileImageUrl}
         pets={pets?.pets ?? []}
         petError={pets && !pets.ok ? pets.message : ''}
       />

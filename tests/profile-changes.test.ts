@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import { changedProfile, profileChangesSchema } from '@/domains/my/domain/profileChanges';
 import { saveProfileChanges } from '@/domains/my/application/saveProfileChanges';
 import type { AccountPort, MemberPort } from '@/domains/my/application/port';
+import { springMemberAdapter } from '@/domains/my/infrastructure/spring/memberAdapter';
+import { springFetch } from '@/lib/fetchClients';
 
 const session = { token: 'test-token', accountId: '11111111-1111-4111-8111-111111111111' };
 const account = {
@@ -33,7 +35,7 @@ function ports(fail: 'account' | 'nickname' | null = null) {
   };
   const members: MemberPort = {
     readProfile: async () => ({ ok: true, profile }),
-    updateNickname: async () => {
+    updateProfile: async () => {
       calls.push('nickname');
       return fail === 'nickname' ? { ok: false, message: '닉네임 장애' } : { ok: true, profile };
     },
@@ -152,4 +154,89 @@ test('부분 성공은 성공값을 반환하고 재시도는 미저장 닉네�
     changedProfile(draft, nextBaseline),
   );
   assert.deepEqual(retry.calls, ['nickname']);
+});
+
+test('사진만 저장하면 PATCH에 ID가 전달되고 새 조회에 저장된 사진이 보인다', async (t) => {
+  const mediaId = '22222222-2222-4222-8222-222222222222';
+  let storedProfile = {
+    ...profile,
+    profileMedia: { mediaId: '33333333-3333-4333-8333-333333333333' },
+  };
+  const patch = t.mock.method(springFetch, 'patch', async (_path: string, body: unknown) => {
+    assert.deepEqual(body, { profileMediaId: mediaId });
+    storedProfile = { ...storedProfile, profileMedia: { mediaId } };
+    return { success: true, data: storedProfile };
+  });
+  t.mock.method(springFetch, 'get', async () => ({ success: true, data: storedProfile }));
+
+  const { accounts, calls } = ports();
+  const result = await saveProfileChanges(accounts, springMemberAdapter, session, {
+    account: {},
+    profileMediaId: mediaId,
+  });
+  assert.equal(result.ok, true);
+  assert.equal(patch.mock.callCount(), 1);
+  assert.deepEqual(calls, []);
+  const refreshed = await springMemberAdapter.readProfile(session);
+  assert.ok(refreshed.ok);
+  assert.equal(refreshed.profile?.profileImageUrl, `/api/media/${mediaId}`);
+});
+
+test('닉네임만 변경할 때 PATCH의 사진 ID를 생략하고 사진 저장 거절 후에도 이전 사진이 조회된다', async (t) => {
+  const previousId = '33333333-3333-4333-8333-333333333333';
+  const mediaId = '22222222-2222-4222-8222-222222222222';
+  const storedProfile = { ...profile, profileMedia: { mediaId: previousId } };
+  const patch = t.mock.method(springFetch, 'patch', async (_path: string, body: object) =>
+    'profileMediaId' in body
+      ? { success: false, message: '사진 저장 실패', data: storedProfile }
+      : { success: true, data: storedProfile },
+  );
+  t.mock.method(springFetch, 'get', async () => ({ success: true, data: storedProfile }));
+
+  const { accounts } = ports();
+  const nicknameResult = await saveProfileChanges(accounts, springMemberAdapter, session, {
+    account: {},
+    nickname: '새닉네임',
+  });
+  assert.equal(nicknameResult.ok, true);
+  assert.deepEqual(patch.mock.calls[0].arguments[1], { nickname: '새닉네임' });
+
+  const photoResult = await saveProfileChanges(accounts, springMemberAdapter, session, {
+    account: {},
+    profileMediaId: mediaId,
+  });
+  assert.equal(photoResult.ok, false);
+  const refreshed = await springMemberAdapter.readProfile(session);
+  assert.ok(refreshed.ok);
+  assert.equal(refreshed.profile?.profileImageUrl, `/api/media/${previousId}`);
+});
+
+test('사진 PATCH 응답이 유실되면 본인 프로필 GET 한 번으로 결과를 확인한다', async (t) => {
+  const mediaId = '22222222-2222-4222-8222-222222222222';
+  const previousId = '33333333-3333-4333-8333-333333333333';
+  const differentId = '44444444-4444-4444-8444-444444444444';
+  for (const observedId of [mediaId, previousId, differentId]) {
+    await t.test(observedId, async (t) => {
+      const patch = t.mock.method(springFetch, 'patch', async () => ({
+        success: false,
+        code: 0,
+        message: '통신 오류',
+        data: null,
+      }));
+      const get = t.mock.method(springFetch, 'get', async () => ({
+        success: true,
+        data: { ...profile, profileMedia: { mediaId: observedId } },
+      }));
+      const { accounts } = ports();
+      const result = await saveProfileChanges(accounts, springMemberAdapter, session, {
+        account: {},
+        profileMediaId: mediaId,
+      });
+      assert.equal(patch.mock.callCount(), 1);
+      assert.equal(get.mock.callCount(), 1);
+      assert.equal(result.ok, observedId === mediaId);
+      assert.equal(result.profileOutcomeUnknown === true, observedId !== mediaId);
+      assert.equal(result.profile?.profileMediaId, observedId);
+    });
+  }
 });

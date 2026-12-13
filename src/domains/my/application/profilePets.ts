@@ -9,10 +9,6 @@ export function loadProfile(port: MemberPort, session: ApiSession) {
   return port.readProfile(session);
 }
 
-export function saveNickname(port: MemberPort, session: ApiSession, nickname: string) {
-  return port.updateNickname(session, nickname);
-}
-
 export function loadPetCatalog(port: PetPort) {
   return port.listCatalog();
 }
