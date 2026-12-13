@@ -21,6 +21,9 @@ import {
   loadCommunityComments,
   saveCommunityComment,
 } from '@/domains/board/interface/commentActions';
+import type { ReportSubmission, ReportTarget } from '@/domains/moderation/domain/report';
+import { loadReportReasons } from '@/domains/moderation/interface/actions';
+import { CommunityReportDrawer } from '@/components/molecules/community-report-drawer';
 import { BoardAuthorCard } from '@/components/molecules/board-author-card';
 import { shareBoardText } from '@/components/molecules/board-post-card';
 import { toggleBoardLike, useBoardLikes } from '@/components/molecules/board-likes';
@@ -31,6 +34,8 @@ import { ProfileMark } from '@/components/atoms/profile-mark';
 import { BoardScreen } from '@/components/templates/board-screen';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { Text, textClass } from '@/components/ui/type';
+
+const reportUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function CommunityDetail({
   id,
@@ -89,6 +94,11 @@ export function CommunityDetail({
   const [copied, setCopied] = useState(false);
   const [openReplies, setOpenReplies] = useState<Record<string, boolean>>({});
   const [menu, setMenu] = useState(false);
+  const [report, setReport] = useState<{
+    target: ReportTarget;
+    reasons: ReturnType<typeof loadReportReasons> | null;
+  } | null>(null);
+  const reportRequests = useRef(new Map<string, string>());
   const [deletePost, setDeletePost] = useState(false);
   const [authorOpen, setAuthorOpen] = useState(false);
   const [postsOpen, setPostsOpen] = useState(false);
@@ -112,6 +122,24 @@ export function CommunityDetail({
   const when = `${post.at}${post.edited ? ' · 수정됨' : ''}`;
   const pressed = Boolean(likes[`post:${post.id}`]);
   const likeCount = post.likes + (pressed ? 1 : 0);
+
+  const canReportPost = Boolean(remote && !remote.mine && reportUuid.test(remote.id));
+  const authorMemberUuid = remote?.authorMemberUuid;
+
+  function openReport(target: ReportTarget) {
+    setMenu(false);
+    setReport({
+      target,
+      reasons: hasApiSession ? loadReportReasons(target.targetType) : null,
+    });
+  }
+
+  function reportRequestId(input: ReportSubmission) {
+    const submission = JSON.stringify(input);
+    const requestId = reportRequests.current.get(submission) ?? commentRequestId();
+    reportRequests.current.set(submission, requestId);
+    return requestId;
+  }
 
   function pinThread() {
     requestAnimationFrame(() => {
@@ -369,7 +397,7 @@ export function CommunityDetail({
               {post.category ? `${post.category} · ${when}` : when}
             </p>
           </div>
-          {writer.mine && !post.id.startsWith('shared-') ? (
+          {(writer.mine && !post.id.startsWith('shared-')) || canReportPost ? (
             <button
               type="button"
               aria-label="더보기"
@@ -493,6 +521,9 @@ export function CommunityDetail({
                 onToggle={toggleReplies}
                 onMore={(parentId, page) => void loadComments(parentId, page)}
                 onReply={hasApiSession ? beginReply : undefined}
+                onReport={(targetId) =>
+                  openReport({ targetType: 'COMMENT', targetId, label: '댓글 신고' })
+                }
               />
             ))}
           </div>
@@ -509,20 +540,63 @@ export function CommunityDetail({
         </>
       ) : null}
       <BottomDrawer open={menu} title="게시글" onClose={() => setMenu(false)}>
-        <Link href={`/community/${post.id}/edit`} className={textClass({ size: 'body' })}>
-          수정
-        </Link>
-        <button
-          type="button"
-          className={`mt-3 block ${textClass({ size: 'body' })}`}
-          onClick={() => {
-            setMenu(false);
-            setDeletePost(true);
-          }}
-        >
-          삭제
-        </button>
+        {writer.mine ? (
+          <>
+            <Link href={`/community/${post.id}/edit`} className={textClass({ size: 'body' })}>
+              수정
+            </Link>
+            <button
+              type="button"
+              className={`mt-3 block ${textClass({ size: 'body' })}`}
+              onClick={() => {
+                setMenu(false);
+                setDeletePost(true);
+              }}
+            >
+              삭제
+            </button>
+          </>
+        ) : canReportPost ? (
+          <div className="flex flex-col items-start gap-3">
+            <button
+              type="button"
+              className={textClass({ size: 'body' })}
+              onClick={() =>
+                openReport({ targetType: 'POST', targetId: post.id, label: '게시글 신고' })
+              }
+            >
+              게시글 신고
+            </button>
+            {authorMemberUuid && reportUuid.test(authorMemberUuid) ? (
+              <button
+                type="button"
+                className={textClass({ size: 'body' })}
+                onClick={() =>
+                  openReport({
+                    targetType: 'MEMBER',
+                    targetId: authorMemberUuid,
+                    postUuid: post.id,
+                    label: '작성자 신고',
+                  })
+                }
+              >
+                작성자 신고
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </BottomDrawer>
+      {report ? (
+        <CommunityReportDrawer
+          key={`${report.target.targetType}:${report.target.targetId}`}
+          target={report.target}
+          initialReasons={report.reasons}
+          returnTo={`/community/${post.id}`}
+          onClose={() => setReport(null)}
+          requestIdFor={reportRequestId}
+          onConfirmed={(input) => reportRequests.current.delete(JSON.stringify(input))}
+        />
+      ) : null}
       <BottomDrawer
         open={authorOpen && !postsOpen}
         title="프로필 보기"
@@ -613,6 +687,7 @@ function CommentBlock({
   onToggle,
   onMore,
   onReply,
+  onReport,
 }: {
   comment: CommunityComment;
   replies: Record<string, CommentPage>;
@@ -622,6 +697,7 @@ function CommentBlock({
   onToggle: (id: string) => void;
   onMore: (id: string, page: number) => void;
   onReply?: (comment: CommunityComment) => void;
+  onReport: (commentId: string) => void;
 }) {
   const page = replies[comment.id];
   const open = openReplies[comment.id];
@@ -666,6 +742,11 @@ function CommentBlock({
                 답글
               </button>
             ) : null}
+            {!comment.mine && !comment.deleted && reportUuid.test(comment.id) ? (
+              <button type="button" onClick={() => onReport(comment.id)} className={quiet}>
+                신고
+              </button>
+            ) : null}
           </div>
         </div>
       </div>
@@ -694,6 +775,7 @@ function CommentBlock({
               onToggle={onToggle}
               onMore={onMore}
               onReply={onReply}
+              onReport={onReport}
             />
           ))}
           {page.nextPage !== null ? (

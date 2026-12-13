@@ -3,6 +3,7 @@ import { communityFeedPlaceholder, type BoardPost } from '@/domains/board/domain
 export type CommunityPostView = {
   id: string;
   authorId: string;
+  authorMemberUuid: string;
   authorName: string;
   mine: boolean;
   category: string;

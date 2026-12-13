@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { validatedCallbackPath } from '@/config/initial';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { SESSION_REPLACED_NOTICE } from '@/lib/gatewayAccess';
 import { consumeReturnPath } from '@/lib/returnToAction';
@@ -17,7 +18,8 @@ export function SignedInRedirect() {
     const requestsAccountLogin =
       window.location.pathname === '/login' &&
       query.has('callbackUrl') &&
-      !initialSession.current.hasApiSession;
+      (!initialSession.current.hasApiSession ||
+        (query.get('reauth') === '1' && validatedCallbackPath(query.get('callbackUrl')) !== null));
     if (query.get('notice') === SESSION_REPLACED_NOTICE || requestsAccountLogin) {
       return;
     }
