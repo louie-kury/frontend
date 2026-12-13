@@ -36,6 +36,7 @@ const commentSchema = createdCommentSchema.extend({
 const pageSchema = z.object({
   content: z.array(commentSchema),
   hasNext: z.boolean(),
+  totalElements: z.number().int().nonnegative().optional(),
 });
 
 function toComment(
@@ -68,10 +69,10 @@ function requestOptions(session: ApiSession | null) {
   };
 }
 
-export async function getPostCommentCount(postId: string) {
+export async function getPostCommentCount(postId: string, session: ApiSession | null) {
   const response = await springFetch.get<{ commentCount?: unknown }>(
     matchApiUrl.board.post(postId),
-    requestOptions(null),
+    requestOptions(session),
   );
   const count = response.data?.commentCount;
   return response.success && typeof count === 'number' && Number.isInteger(count) && count >= 0
@@ -107,6 +108,7 @@ export async function getCommentPage(
     items: {
       comments: parsed.data.content.map((comment) => toComment(comment, session)),
       nextPage: parsed.data.hasNext ? page + 1 : null,
+      totalElements: parsed.data.totalElements,
     },
   };
 }
@@ -117,7 +119,7 @@ export async function postComment(
   parentCommentUuid: string | undefined,
   requestId: string,
   session: ApiSession,
-): Promise<FeedResult<CommunityComment>> {
+): Promise<FeedResult<Pick<CommunityComment, 'id' | 'mine' | 'body'>>> {
   const options = requestOptions(session);
   const response = await springFetch.post<unknown>(
     matchApiUrl.comment.comments(postId),
@@ -143,15 +145,10 @@ export async function postComment(
   }
   return {
     ok: true,
-    items: toComment(
-      {
-        ...parsed.data,
-        createdAt: new Date().toISOString(),
-        deleted: false,
-        likeCount: 0,
-        replyCount: 0,
-      },
-      session,
-    ),
+    items: {
+      id: parsed.data.commentUuid,
+      mine: parsed.data.authorUuid === session.accountId,
+      body: parsed.data.content,
+    },
   };
 }

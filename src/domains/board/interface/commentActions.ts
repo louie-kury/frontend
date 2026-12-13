@@ -29,12 +29,17 @@ export async function loadCommunityComments(
   parentId: string | null = null,
   page = 0,
   sort: CommentSort = 'latest',
+  includeCount = false,
 ) {
   if (!pageInput.safeParse({ postId, parentId, page, sort }).success) {
     return { ok: false as const, message: '댓글 요청을 확인해 주세요.' };
   }
   const session = await readApiSession();
-  return getCommentPage(postId, parentId, page, sort, session);
+  const [result, commentCount] = await Promise.all([
+    getCommentPage(postId, parentId, page, sort, session),
+    includeCount ? getPostCommentCount(postId, session) : undefined,
+  ]);
+  return { ...result, commentCount };
 }
 
 export async function saveCommunityComment(
@@ -55,9 +60,6 @@ export async function saveCommunityComment(
   if (!result.ok) return result;
 
   revalidatePath('/community');
-  return {
-    ok: true as const,
-    items: result.items,
-    commentCount: await getPostCommentCount(postId),
-  };
+  revalidatePath(`/community/${postId}`);
+  return { ok: true as const, commentId: result.items.id };
 }
