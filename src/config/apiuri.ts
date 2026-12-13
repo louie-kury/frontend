@@ -9,6 +9,9 @@ export const matchApiUrl = {
     emailVerify: '/auth-service/api/auth/signup/email/verify',
     getUserData: '/auth-service/api/auth/me',
     account: '/auth-service/api/auth/accounts/me',
+    bffSessions: '/auth-service/api/auth/bff-sessions',
+    bffSessionRead: '/auth-service/api/auth/bff-sessions/read',
+    bffSessionDelete: '/auth-service/api/auth/bff-sessions/delete',
   },
   matching: {
     consultations: '/matching-service/api/consultations',

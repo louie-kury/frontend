@@ -1,8 +1,8 @@
 import 'server-only';
 
-import { createHash, randomBytes } from 'node:crypto';
-import { createClient } from 'redis';
+import { cache } from 'react';
 import { z } from 'zod';
+import { matchApiUrl } from '@/config/apiuri';
 import type { AuthAccount } from '@/domains/auth/domain/model';
 
 const sessionSchema = z.object({
@@ -18,36 +18,44 @@ const sessionSchema = z.object({
 });
 export type ServerSession = z.infer<typeof sessionSchema>;
 
-let client: ReturnType<typeof createClient> | undefined;
-let connecting: Promise<unknown> | undefined;
+const sessionIdSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+const createdSchema = z.object({
+  data: z.object({ sessionId: sessionIdSchema, expiresAt: z.number().int().positive() }),
+});
+const readSchema = z.object({ data: sessionSchema });
 
-async function redis() {
-  const host = process.env.REDIS_HOST?.trim();
-  const port = Number(process.env.REDIS_PORT ?? '6379');
-  if (!host || !Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error('AUTH_SESSION_CONFIGURATION_REQUIRED');
-  }
-  if (!client) {
-    client = createClient({
-      password: process.env.REDIS_PASSWORD || undefined,
-      disableOfflineQueue: true,
-      socket: { host, port, connectTimeout: 3000, reconnectStrategy: false },
+const now = () => Math.floor(Date.now() / 1000);
+
+// Auth BFF 세션 API(#92)를 Gateway 경유로 호출한다. 자동 재시도 없음.
+async function post(path: string, body: unknown) {
+  const baseUrl = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
+  const key = process.env.GATEWAY_BFF_INTERNAL_KEY;
+  if (!baseUrl || !key) throw new Error('AUTH_SESSION_CONFIGURATION_REQUIRED');
+  try {
+    return await fetch(`${baseUrl}${path}`, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'X-BFF-Internal-Key': key,
+      },
+      body: JSON.stringify(body),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5000),
     });
-    client.on('error', () => console.error('AUTH_SESSION_STORE_UNAVAILABLE'));
+  } catch {
+    throw new Error('AUTH_SESSION_STORE_UNAVAILABLE');
   }
-  if (!client.isOpen && !connecting) {
-    connecting = client.connect().finally(() => {
-      connecting = undefined;
-    });
-  }
-  if (connecting) await connecting;
-  if (!client.isReady) throw new Error('AUTH_SESSION_STORE_UNAVAILABLE');
-  return client.withCommandOptions({ timeout: 3000, rejectInFlight: true });
 }
 
-function key(id: unknown) {
-  if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(id)) return null;
-  return `louie:bff:session:${createHash('sha256').update(id).digest('hex')}`;
+async function parse<T>(response: Response, schema: z.ZodType<T>) {
+  const parsed = schema.safeParse(await response.json().catch(() => null));
+  if (!parsed.success) throw new Error('AUTH_SESSION_INVALID_RESPONSE');
+  return parsed.data;
+}
+
+function rejected(response: Response): never {
+  throw new Error(`AUTH_SESSION_STORE_FAILED_${response.status}`);
 }
 
 export async function createServerSession(account: AuthAccount) {
@@ -62,31 +70,33 @@ export async function createServerSession(account: AuthAccount) {
       profileImageUrl: account.profileImageUrl,
     },
   });
-  if (session.expiresAt <= Math.floor(Date.now() / 1000)) throw new Error('AUTH_SESSION_EXPIRED');
-  const id = randomBytes(32).toString('base64url');
-  const stored = await (
-    await redis()
-  ).set(key(id)!, JSON.stringify(session), { EXAT: session.expiresAt, NX: true });
-  if (stored !== 'OK') throw new Error('AUTH_SESSION_CREATE_FAILED');
-  return id;
+  if (session.expiresAt <= now()) throw new Error('AUTH_SESSION_EXPIRED');
+  const response = await post(matchApiUrl.auth.bffSessions, {
+    accessToken: session.accessToken,
+    refreshToken: session.refreshToken,
+    user: session.user,
+  });
+  if (response.status !== 201) rejected(response);
+  const { data } = await parse(response, createdSchema);
+  // Auth는 JWT exp로 만료를 정한다. 다르면 NextAuth 쿠키 만료와 어긋난다.
+  if (data.expiresAt !== session.expiresAt) throw new Error('AUTH_SESSION_INVALID_RESPONSE');
+  return data.sessionId;
 }
 
-export async function readServerSession(id: unknown): Promise<ServerSession | null> {
-  const sessionKey = key(id);
-  if (!sessionKey) return null;
-  const raw = await (await redis()).get(sessionKey);
-  if (!raw) return null;
-  try {
-    const parsed = sessionSchema.safeParse(JSON.parse(raw));
-    return parsed.success && parsed.data.expiresAt > Math.floor(Date.now() / 1000)
-      ? parsed.data
-      : null;
-  } catch {
-    return null;
-  }
-}
+// 같은 요청 안의 중복 조회만 합친다. 요청 간 공유 캐시는 없다.
+export const readServerSession = cache(async (id: unknown): Promise<ServerSession | null> => {
+  const sessionId = sessionIdSchema.safeParse(id);
+  if (!sessionId.success) return null;
+  const response = await post(matchApiUrl.auth.bffSessionRead, { sessionId: sessionId.data });
+  if (response.status === 404) return null;
+  if (response.status !== 200) rejected(response);
+  const { data } = await parse(response, readSchema);
+  return data.expiresAt > now() ? data : null;
+});
 
 export async function deleteServerSession(id: unknown) {
-  const sessionKey = key(id);
-  if (sessionKey) await (await redis()).del(sessionKey);
+  const sessionId = sessionIdSchema.safeParse(id);
+  if (!sessionId.success) return;
+  const response = await post(matchApiUrl.auth.bffSessionDelete, { sessionId: sessionId.data });
+  if (response.status !== 204) rejected(response);
 }
