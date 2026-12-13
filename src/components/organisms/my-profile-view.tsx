@@ -28,7 +28,10 @@ export function MyProfileView({
     );
   }
   return (
-    <MyScreen title="내 정보" notice={notice === 'saved' ? '닉네임을 저장했습니다.' : undefined}>
+    <MyScreen
+      title="내 정보"
+      notice={notice === 'saved' ? '변경한 정보를 저장했습니다.' : undefined}
+    >
       {profile ? (
         <div className="flex flex-col items-center gap-2 py-2">
           <MyAvatar name={profile.nickname} size={96} />

@@ -10,14 +10,15 @@ import {
   loadProfile,
   registerPet,
   removePets,
-  saveNickname,
   savePetChanges,
 } from '@/domains/my/application/profilePets';
 import type { PetDraft } from '@/domains/my/application/port';
 import { accountGateway, memberGateway, petGateway } from '@/domains/my/composition';
 import { readApiSession } from '@/lib/apiSession';
-
-const nicknamePattern = /^[가-힣A-Za-z0-9]{2,10}$/;
+import {
+  saveProfileChanges,
+  type ProfileSaveResult,
+} from '@/domains/my/application/saveProfileChanges';
 
 function text(formData: FormData, key: string) {
   return String(formData.get(key) ?? '').trim();
@@ -150,25 +151,18 @@ export async function savePet(formData: FormData) {
   redirect('/my/pets?notice=saved');
 }
 
-export async function saveProfile(formData: FormData) {
-  const nickname = text(formData, 'nickname');
-  if (!nickname) {
-    redirect('/my/profile/edit?error=required');
-  }
-  if (!nicknamePattern.test(nickname)) {
-    redirect('/my/profile/edit?error=nickname');
-  }
+export async function saveProfile(input: unknown): Promise<ProfileSaveResult> {
   const session = await readApiSession();
   if (!session) {
-    redirect('/login?callbackUrl=/my/profile/edit');
+    return { ok: false, message: '다시 로그인한 후 정보를 수정해 주세요.' };
   }
-  const saved = await saveNickname(memberGateway, session, nickname);
-  if (!saved.ok) {
-    redirect('/my/profile/edit?error=failed');
+  const result = await saveProfileChanges(accountGateway, memberGateway, session, input);
+  if (result.account || result.profile) {
+    revalidatePath('/my/profile');
+    revalidatePath('/my/profile/edit');
+    revalidatePath('/my');
   }
-  revalidatePath('/my/profile');
-  revalidatePath('/my');
-  redirect('/my/profile?notice=saved');
+  return result;
 }
 
 export async function chargePoints(formData: FormData) {

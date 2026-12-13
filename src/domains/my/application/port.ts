@@ -1,5 +1,6 @@
 import type { MyPet, PetBreedOption, PetSpeciesOption } from '@/domains/my/domain/catalog';
 import type { ApiSession } from '@/lib/apiSession';
+import type { AccountChanges } from '@/domains/my/domain/profileChanges';
 
 export type ProfileSnapshot = {
   accountId: string;
@@ -17,6 +18,10 @@ export type AccountSnapshot = {
 };
 
 export type AccountPort = {
+  updateAccount(
+    session: ApiSession,
+    changes: AccountChanges,
+  ): Promise<{ ok: true; account: AccountSnapshot } | { ok: false; message: string }>;
   readAccount(
     session: ApiSession,
   ): Promise<{ ok: true; account: AccountSnapshot } | { ok: false; message: string }>;
