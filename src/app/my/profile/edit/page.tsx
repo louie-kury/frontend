@@ -23,6 +23,8 @@ async function EditProfileLoader({ searchParams }: { searchParams: Promise<{ err
       <MyProfileForm
         error={query.error}
         nickname={profile.profile?.nickname ?? ''}
+        profileImageUrl={profile.profile?.profileImageUrl}
+        profileMediaId={profile.profile?.profileMediaId}
         account={account.account}
         message={[profile.message, account.message].filter(Boolean).join(' ')}
       />

@@ -15,6 +15,9 @@ const compiled = transpileModule(
     compilerOptions: { module: ModuleKind.CommonJS, jsx: JsxEmit.ReactJSX },
   },
 ).outputText;
+const mediaId = '22222222-2222-4222-8222-222222222222';
+const existingMediaId = '33333333-3333-4333-8333-333333333333';
+const existingPhoto = '/api/media/' + existingMediaId;
 const account = {
   accountId: '11111111-1111-4111-8111-111111111111',
   name: '김길동',
@@ -27,6 +30,17 @@ const account = {
 function formHarness(
   save: (input: unknown) => Promise<ProfileSaveResult>,
   initialAccount: AccountSnapshot = account,
+  uploadMediaFile: (
+    input: FormData,
+  ) => Promise<{ ok: true; mediaId: string } | { ok: false; message: string }> = async () => {
+    throw new Error('예상하지 못한 사진 업로드');
+  },
+  loadMyProfilePage: () => Promise<{
+    ok: true;
+    profile: ProfileSaveResult['profile'];
+  }> = async () => {
+    throw new Error('예상하지 못한 프로필 조회');
+  },
 ) {
   const slots: unknown[] = [];
   let cursor = 0;
@@ -48,6 +62,7 @@ function formHarness(
     '@/domains/my/domain/profileChanges': profileChanges,
     react: {
       useState,
+      useEffect: () => {},
       useTransition: () => {
         const index = cursor++;
         if (!(index in slots)) slots[index] = { active: 0 };
@@ -88,14 +103,13 @@ function formHarness(
       },
     },
     'next/navigation': { useRouter: () => ({ push: (route: string) => routes.push(route) }) },
-    '@/domains/my/interface/actions': { saveProfile: save },
+    '@/domains/my/interface/actions': { saveProfile: save, loadMyProfilePage },
     '@/domains/my/domain/catalog': { myProfile: { profilePublic: true } },
     '@/components/atoms/my-field': { myPrimaryClass: '' },
     '@/components/atoms/signup-text-input': { signupInputClass: '' },
     '@/components/molecules/my-avatar': { MyAvatar: 'avatar' },
     '@/components/molecules/my-confirm': { MyConfirm: 'confirm' },
-    '@/components/providers/AuthProvider': { useAuth: () => ({ setProfileImage: () => {} }) },
-    '@/domains/media/interface/actions': {},
+    '@/domains/media/interface/actions': { uploadMediaFile },
     '@/components/templates/my-screen': { MyScreen: 'main' },
     '@/components/ui/screen': { ScreenForm: 'form' },
     '@/components/ui/type': { Text: 'span' },
@@ -106,7 +120,12 @@ function formHarness(
   );
   function render() {
     cursor = 0;
-    return output.exports.MyProfileForm({ account: initialAccount, nickname: '기존닉네임' });
+    return output.exports.MyProfileForm({
+      account: initialAccount,
+      nickname: '기존닉네임',
+      profileImageUrl: existingPhoto,
+      profileMediaId: existingMediaId,
+    });
   }
   function find(
     predicate: (type: unknown, props: Record<string, unknown>) => boolean,
@@ -149,6 +168,19 @@ function formHarness(
       handler();
     },
     disabled: () => find((type) => type === 'fieldset').disabled,
+    avatar: () => find((type) => type === 'avatar'),
+    async choosePhoto() {
+      const handler = find((_type, props) => props.type === 'file').onChange as (event: {
+        target: { files: File[]; value: string };
+      }) => void;
+      handler({
+        target: {
+          files: [new File(['photo'], 'photo.png', { type: 'image/png' })],
+          value: 'photo.png',
+        },
+      });
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    },
     change(name: string, value: string) {
       const handler = this.field(name).onChange as (event: { target: { value: string } }) => void;
       handler({ target: { value } });
@@ -408,4 +440,147 @@ test('예상하지 못한 요청 실패에도 편집값을 유지하고 재조�
   assert.equal(form.field('address').value, '새 주소');
   assert.match(String(form.message()), /다시 조회/);
   assert.equal(form.disabled(), false);
+});
+
+test('사진 업로드가 완료되면 사진만 저장할 수 있고 완료된 ID를 전송한다', async () => {
+  const calls: unknown[] = [];
+  let complete!: (result: { ok: true; mediaId: string }) => void;
+  const form = formHarness(
+    async (input) => {
+      calls.push(input);
+      return { ok: true, message: '저장 완료', profile: savedPhoto(mediaId) };
+    },
+    account,
+    async (input) => {
+      assert.equal(input.get('usage'), 'MEMBER_PROFILE');
+      assert.ok(input.get('file') instanceof File);
+      return new Promise((resolve) => {
+        complete = resolve;
+      });
+    },
+  );
+
+  assert.equal(form.saveDisabled(), true);
+  await form.choosePhoto();
+  assert.equal(form.saveDisabled(), true);
+  complete({ ok: true, mediaId });
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(form.saveDisabled(), false);
+  form.pressSave();
+  assert.equal(form.confirmationOpen(), true);
+  await form.submit();
+  assert.deepEqual(calls, [{ account: {}, profileMediaId: mediaId }]);
+  assert.deepEqual(form.routes, ['/my/profile?notice=saved']);
+  assert.equal(form.saveDisabled(), true);
+  await form.submit();
+  assert.equal(calls.length, 1);
+});
+
+test('사진 업로드 실패 시 기존 사진을 유지하고 닉네임 저장에는 사진 ID를 보내지 않는다', async () => {
+  const calls: unknown[] = [];
+  const form = formHarness(
+    async (input) => {
+      calls.push(input);
+      return { ok: true, message: '저장 완료' };
+    },
+    account,
+    async () => ({ ok: false, message: '사진 업로드 실패' }),
+  );
+
+  const previousAvatar = form.avatar();
+  assert.equal(previousAvatar.imageUrl, existingPhoto);
+  await form.choosePhoto();
+  assert.equal(form.saveDisabled(), true);
+  assert.deepEqual(form.avatar(), previousAvatar);
+  form.change('nickname', '새닉네임');
+  await form.submit();
+  assert.deepEqual(calls, [{ account: {}, nickname: '새닉네임' }]);
+});
+
+test('사진 저장 실패 시 성공 화면으로 이동하지 않고 재시도할 수 있다', async () => {
+  const calls: unknown[] = [];
+  const form = formHarness(
+    async (input) => {
+      calls.push(input);
+      return { ok: false, message: '사진 저장 실패' };
+    },
+    account,
+    async () => ({ ok: true, mediaId }),
+  );
+
+  await form.choosePhoto();
+  await form.submit();
+  assert.deepEqual(form.routes, []);
+  assert.equal(form.message(), '사진 저장 실패');
+  assert.equal(form.saveDisabled(), false);
+  await form.submit();
+  assert.deepEqual(calls, [
+    { account: {}, profileMediaId: mediaId },
+    { account: {}, profileMediaId: mediaId },
+  ]);
+});
+
+function savedPhoto(profileMediaId: string) {
+  return {
+    accountId: account.accountId,
+    nickname: '기존닉네임',
+    statusMessage: '',
+    profileImageUrl: '/api/media/' + profileMediaId,
+    profileMediaId,
+  };
+}
+
+test('결과 미확인 상태에서 재전송하지 않으며 다른 사진이 조회되면 서버 값을 표시한다', async () => {
+  const differentId = '44444444-4444-4444-8444-444444444444';
+  for (const observedId of [existingMediaId, differentId, undefined]) {
+    const requests: unknown[] = [];
+    const form = formHarness(
+      async (input) => {
+        requests.push(input);
+        return {
+          ok: false,
+          message: '저장 결과를 확인할 수 없습니다.',
+          profileOutcomeUnknown: true,
+          profile: observedId ? savedPhoto(observedId) : undefined,
+        };
+      },
+      account,
+      async () => ({ ok: true, mediaId }),
+    );
+
+    await form.choosePhoto();
+    await form.submit();
+    assert.deepEqual(form.routes, []);
+    assert.equal(form.saveDisabled(), true, observedId);
+    await form.submit();
+    assert.deepEqual(requests, [{ account: {}, profileMediaId: mediaId }]);
+    if (observedId === differentId)
+      assert.equal(form.avatar().imageUrl, '/api/media/' + differentId);
+  }
+});
+
+test('저장 액션 응답이 도착하지 않아도 한 번 조회해 같은 사진이 확인되면 다시 저장하지 않는다', async () => {
+  const requests: unknown[] = [];
+  let reads = 0;
+  const form = formHarness(
+    async (input) => {
+      requests.push(input);
+      throw new Error('응답 유실');
+    },
+    account,
+    async () => ({ ok: true, mediaId }),
+    async () => {
+      reads++;
+      return { ok: true, profile: savedPhoto(mediaId) };
+    },
+  );
+
+  await form.choosePhoto();
+  await form.submit();
+  assert.equal(reads, 1);
+  assert.equal(form.saveDisabled(), true);
+  assert.deepEqual(form.routes, ['/my/profile?notice=saved']);
+  assert.equal(form.avatar().imageUrl, '/api/media/' + mediaId);
+  await form.submit();
+  assert.deepEqual(requests, [{ account: {}, profileMediaId: mediaId }]);
 });

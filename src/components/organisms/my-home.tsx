@@ -12,12 +12,14 @@ export function MyHome({
   name,
   logout,
   nickname = '',
+  profileImageUrl,
   pets = [],
   petError = '',
 }: {
   name?: string;
   logout?: ReactNode;
   nickname?: string;
+  profileImageUrl?: string;
   pets?: MyPet[];
   petError?: string;
 }) {
@@ -26,7 +28,7 @@ export function MyHome({
       {name ? (
         <section className="overflow-hidden rounded-[24px] border border-[#eadfd9] bg-white">
           <Link href="/my/profile" className="flex items-center gap-3 p-4">
-            <MyAvatar name={name} size={64} />
+            <MyAvatar name={name} size={64} imageUrl={profileImageUrl} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-lg leading-7 font-bold text-[#352c32]">
                 {name}
