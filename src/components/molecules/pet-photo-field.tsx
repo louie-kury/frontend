@@ -2,39 +2,23 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Camera } from 'lucide-react';
+import { inspectMediaFile } from '@/domains/media/domain/policy';
 import { uploadMediaFile } from '@/domains/media/interface/actions';
 import { Text } from '@/components/ui/type';
 
-const extensions: Record<string, string> = {
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  png: 'image/png',
-  webp: 'image/webp',
-};
-
-function mimeOf(file: File) {
-  const declared = file.type.split(';', 1)[0]?.trim().toLowerCase() ?? '';
-  const normalized = declared === 'image/jpg' ? 'image/jpeg' : declared;
-  if (normalized === 'image/jpeg' || normalized === 'image/png' || normalized === 'image/webp') {
-    return normalized;
-  }
-  const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
-  return extensions[extension] ?? '';
-}
-
 export function PetPhotoField({
   preview,
-  mediaId,
   onChange,
   onUploading,
 }: {
   preview: string;
-  mediaId: string;
   onChange: (next: { mediaId: string; preview: string }) => void;
   onUploading: (uploading: boolean) => void;
 }) {
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [pendingPreview, setPendingPreview] = useState('');
+  const displayedPhoto = pendingPreview || preview;
   const inputRef = useRef<HTMLInputElement>(null);
   const localPreview = useRef('');
 
@@ -50,40 +34,49 @@ export function PetPhotoField({
 
   async function onPhoto(file: File | undefined) {
     if (!file) return;
-    const mime = mimeOf(file);
-    if (!mime || file.size > 10 * 1024 * 1024) {
-      setError('JPG, PNG, WEBP 형식의 10MB 이하 사진을 선택해 주세요.');
+    const checked = inspectMediaFile('PET_PROFILE', file);
+    if (!checked.ok) {
+      setError(checked.message);
       return;
     }
     const local = URL.createObjectURL(file);
-    if (localPreview.current) URL.revokeObjectURL(localPreview.current);
-    localPreview.current = local;
     setUploading(true);
     onUploading(true);
     setError('');
-    onChange({ mediaId, preview: local });
-    const data = new FormData();
-    data.set('file', new File([file], file.name, { type: mime }));
-    data.set('usage', 'PET_PROFILE');
-    const uploaded = await uploadMediaFile(data);
-    setUploading(false);
-    onUploading(false);
-    if (!uploaded.ok) {
-      setError(uploaded.message);
-      return;
+    setPendingPreview(local);
+    let retained = false;
+    try {
+      const data = new FormData();
+      data.set('file', new File([file], file.name, { type: checked.mime }));
+      data.set('usage', 'PET_PROFILE');
+      const uploaded = await uploadMediaFile(data);
+      if (!uploaded.ok) {
+        setError(uploaded.message);
+        return;
+      }
+      if (localPreview.current) URL.revokeObjectURL(localPreview.current);
+      localPreview.current = local;
+      retained = true;
+      onChange({ mediaId: uploaded.mediaId, preview: local });
+    } catch {
+      setError('사진을 올리지 못했습니다. 다시 시도해 주세요.');
+    } finally {
+      if (!retained) URL.revokeObjectURL(local);
+      setPendingPreview('');
+      setUploading(false);
+      onUploading(false);
     }
-    onChange({ mediaId: uploaded.mediaId, preview: local });
   }
 
   return (
     <div className="flex flex-col gap-3">
-      {preview ? (
+      {displayedPhoto ? (
         <div className="flex flex-col items-center gap-4 rounded-[22px] bg-white px-6 py-6 shadow-[0_2px_8px_-4px_rgba(78,59,61,0.18)]">
           <div className="relative size-40">
             {/* The preview is the photo just chosen on this device, or the saved profile. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={preview}
+              src={displayedPhoto}
               alt="선택한 반려동물 사진"
               className="size-40 rounded-[28px] object-cover"
             />
@@ -100,6 +93,19 @@ export function PetPhotoField({
             className="rounded-full bg-[#f7e7db] px-4 py-2 text-sm font-bold text-[#4e3b3d] disabled:text-[#8d7266]"
           >
             {uploading ? '올리는 중' : '다른 사진 선택'}
+          </button>
+          <button
+            type="button"
+            disabled={uploading}
+            onClick={() => {
+              if (localPreview.current) URL.revokeObjectURL(localPreview.current);
+              localPreview.current = '';
+              setError('');
+              onChange({ mediaId: '', preview: '' });
+            }}
+            className="text-sm font-medium text-[#4e3b3d] disabled:text-[#8d7266]"
+          >
+            사진 제거
           </button>
         </div>
       ) : (
@@ -124,7 +130,6 @@ export function PetPhotoField({
       <Text size="caption" tone="muted" className="text-center">
         JPG, PNG, WEBP · 10MB 이하 · 없어도 등록할 수 있어요
       </Text>
-      <input type="hidden" name="profileMediaId" value={mediaId} />
       <input
         ref={inputRef}
         type="file"
