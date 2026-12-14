@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/ui/app-link';
 import { myPointBalance, pointPurchases, pointUses } from '@/domains/my/domain/catalog';
 import { SegmentLink } from '@/components/molecules/segment-link';
 import { MyScreen } from '@/components/templates/my-screen';

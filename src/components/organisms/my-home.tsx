@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/app-link';
 import { ConsultIcon } from '@/components/atoms/consult-icon';
 import { myPrimaryClass } from '@/components/atoms/my-field';
 import { MyAvatar } from '@/components/molecules/my-avatar';

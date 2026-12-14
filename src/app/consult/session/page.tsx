@@ -4,10 +4,11 @@ import { ConsultSessionForm } from '@/components/organisms/consult-session-form'
 import { openConsultChat } from '@/domains/consult/application/consultChat';
 import { readConsultDraft } from '@/domains/consult/application/consultService';
 import { emptyConsultLive } from '@/domains/consult/domain/chat';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
 export default function ConsultSessionPage() {
   return (
-    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+    <Suspense fallback={<RouteSkeleton />}>
       <ConsultSessionLoader />
     </Suspense>
   );

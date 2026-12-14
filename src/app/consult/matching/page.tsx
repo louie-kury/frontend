@@ -5,10 +5,11 @@ import { ConsultMatchingBody } from '@/components/organisms/consult-matching-bod
 import { ScreenForm } from '@/components/ui/screen';
 import { consultPet } from '@/domains/consult/domain/catalog';
 import { readConsultDraft } from '@/domains/consult/application/consultService';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
 export default function ConsultMatchingPage() {
   return (
-    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+    <Suspense fallback={<RouteSkeleton />}>
       <ConsultMatchingLoader />
     </Suspense>
   );

@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/ui/app-link';
 import { inquiries, inquiryCategories, inquiryStatusLabel } from '@/domains/my/domain/catalog';
 import { FilterLink } from '@/components/molecules/filter-link';
 import { FloatingWrite } from '@/components/molecules/floating-write';

@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/ui/app-link';
 import { savedHospitals, savedVets } from '@/domains/my/domain/catalog';
 import { QuerySelect } from '@/components/molecules/query-select';
 import { SegmentLink } from '@/components/molecules/segment-link';

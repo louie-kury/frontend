@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/ui/app-link';
 import { boardNotices, type NoticeKind } from '@/domains/board/domain/catalog';
 import type { ServiceNoticeView } from '@/domains/board/domain/feed';
 import { SegmentLink } from '@/components/molecules/segment-link';

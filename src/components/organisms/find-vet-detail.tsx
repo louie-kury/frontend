@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/ui/app-link';
 import { findHospital, findVet, reviewsFor } from '@/domains/find/domain/catalog';
 import { BoardScreen } from '@/components/templates/board-screen';
 import { myPrimaryClass } from '@/components/atoms/my-field';

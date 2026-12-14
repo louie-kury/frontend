@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/app-link';
 import { MyGate } from '@/components/molecules/my-gate';
 import { FilterLink } from '@/components/molecules/filter-link';
 import { MyScreen } from '@/components/templates/my-screen';
@@ -7,6 +7,7 @@ import { Section } from '@/components/ui/section';
 import { Text, textClass } from '@/components/ui/type';
 import { loadMyReports } from '@/domains/moderation/interface/actions';
 import { firstQuery, withQuery } from '@/lib/query';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
 const targetLabels = { POST: '게시글', MEMBER: '작성자', COMMENT: '댓글·대댓글' };
 const statusLabels = { RECEIVED: '접수', IN_PROGRESS: '검토 중', COMPLETED: '처리 완료' };
@@ -20,7 +21,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default function ReportsPage({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+    <Suspense fallback={<RouteSkeleton />}>
       <ReportsLoader searchParams={searchParams} />
     </Suspense>
   );

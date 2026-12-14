@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { MyGate } from '@/components/molecules/my-gate';
 import { VisitReservationDetail } from '@/components/organisms/visit-reservation-detail';
 import { firstQuery } from '@/lib/query';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
 export default function ReservationDetailPage({
   params,
@@ -11,7 +12,7 @@ export default function ReservationDetailPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   return (
-    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+    <Suspense fallback={<RouteSkeleton />}>
       <Loader params={params} searchParams={searchParams} />
     </Suspense>
   );

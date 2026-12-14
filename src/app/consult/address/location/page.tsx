@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/ui/app-link';
 import { Suspense } from 'react';
 import { saveConsultLocation } from '@/domains/consult/interface/actions';
 import { ConsultIcon } from '@/components/atoms/consult-icon';
@@ -7,6 +7,7 @@ import { ConsultScreen } from '@/components/templates/consult-screen';
 import { ScreenForm } from '@/components/ui/screen';
 import { reverseGeocode } from '@/domains/consult/infrastructure/geo/reverseGeocode';
 import { consultPointSchema } from '@/schema/consultSchema';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
 export default function ConsultLocationPage({
   searchParams,
@@ -14,7 +15,7 @@ export default function ConsultLocationPage({
   searchParams: Promise<{ lat?: string; lng?: string }>;
 }) {
   return (
-    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+    <Suspense fallback={<RouteSkeleton />}>
       <ConsultLocationLoader searchParams={searchParams} />
     </Suspense>
   );

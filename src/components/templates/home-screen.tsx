@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/app-link';
 import type { PetTheme } from '@/components/home/home-data';
 import { CollapseOnScroll } from '@/components/atoms/collapse-on-scroll';
 import { CollapseOnWheel } from '@/components/atoms/collapse-on-wheel';

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/app-link';
 import { useRouter } from 'next/navigation';
 import { findPets } from '@/domains/find/domain/catalog';
 import { BottomDrawer } from '@/components/molecules/bottom-drawer';

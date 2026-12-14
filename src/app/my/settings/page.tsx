@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import { MySettings } from '@/components/organisms/my-settings';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
 export default function SettingsPage({
   searchParams,
@@ -7,7 +8,7 @@ export default function SettingsPage({
   searchParams: Promise<{ notice?: string }>;
 }) {
   return (
-    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+    <Suspense fallback={<RouteSkeleton />}>
       <SettingsLoader searchParams={searchParams} />
     </Suspense>
   );

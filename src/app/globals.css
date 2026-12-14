@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 
 :root {
-  --background: #ffffff;
+  --background: #faf6f2;
   --foreground: #171717;
 }
 
@@ -23,6 +23,7 @@
 
 html,
 body {
+  background: #faf6f2;
   height: 100dvh;
   max-height: 100dvh;
   min-height: 0;

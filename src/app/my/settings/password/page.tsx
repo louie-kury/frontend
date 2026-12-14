@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { MyGate } from '@/components/molecules/my-gate';
 import { MyPassword } from '@/components/organisms/my-password';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
 export default function PasswordPage({
   searchParams,
@@ -8,7 +9,7 @@ export default function PasswordPage({
   searchParams: Promise<{ error?: string }>;
 }) {
   return (
-    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+    <Suspense fallback={<RouteSkeleton />}>
       <PasswordLoader searchParams={searchParams} />
     </Suspense>
   );
