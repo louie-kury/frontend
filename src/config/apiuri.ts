@@ -75,6 +75,7 @@ export const matchApiUrl = {
   },
   pet: {
     pets: '/pet-service/api/pets',
+    catalog: '/pet-service/api/pet-catalog',
     pet: (petId: string) => `/pet-service/api/pets/${encodeURIComponent(petId)}`,
     vaccinations: (petId: string) =>
       `/pet-service/api/pets/${encodeURIComponent(petId)}/vaccinations`,
