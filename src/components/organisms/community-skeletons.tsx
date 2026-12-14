@@ -5,7 +5,8 @@ import { BoardScreen } from '@/components/templates/board-screen';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export function CommunityRouteSkeleton({ pathname: forced }: { pathname?: string }) {
-  const pathname = forced || usePathname() || '/community';
+  const live = usePathname() || '/community';
+  const pathname = forced || live;
   if (pathname === '/community/new') return <CommunityComposerSkeleton title="커뮤니티 글쓰기" />;
   if (pathname.endsWith('/edit')) return <CommunityComposerSkeleton title="커뮤니티 글 수정" />;
   if (pathname === '/community/share') return <CommunityShareSkeleton />;

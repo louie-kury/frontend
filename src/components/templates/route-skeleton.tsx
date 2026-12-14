@@ -16,7 +16,8 @@ export function AppLoading({ pathname }: { pathname?: string }) {
 }
 
 export function RouteSkeleton({ pathname: forced }: { pathname?: string }) {
-  const pathname = forced || usePathname() || '/';
+  const live = usePathname() || '/';
+  const pathname = forced || live;
   if (pathname.startsWith('/community')) return <CommunityRouteSkeleton pathname={pathname} />;
   if (pathname.startsWith('/auth/continue')) return <ContinueSkeleton />;
   if (pathname === '/signup') return <AuthFormSkeleton label="가입 화면을 불러오는 중입니다." />;
