@@ -13,6 +13,7 @@ export function BoardScreen({
   action,
   footer,
   float,
+  tabPath,
   children,
 }: {
   title: string;
@@ -22,6 +23,7 @@ export function BoardScreen({
   action?: ReactNode;
   footer?: ReactNode;
   float?: ReactNode;
+  tabPath?: string;
   children: ReactNode;
 }) {
   return (
@@ -50,7 +52,7 @@ export function BoardScreen({
       </ScreenScroll>
       {footer ? <ScreenFooter className="bg-[#faf6f2] pt-2 pb-24">{footer}</ScreenFooter> : null}
       {float}
-      <BottomTabBar />
+      <BottomTabBar pathname={tabPath} />
     </ScreenFrame>
   );
 }

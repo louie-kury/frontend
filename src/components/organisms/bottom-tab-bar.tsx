@@ -15,8 +15,16 @@ const tabHref: Record<(typeof tabs)[number]['id'], string> = {
   my: '/my',
 };
 
-export function BottomTabBar() {
-  const pathname = usePathname();
+export function BottomTabBar({ pathname }: { pathname?: string }) {
+  if (pathname) return <TabBar pathname={pathname} />;
+  return <LiveTabBar />;
+}
+
+function LiveTabBar() {
+  return <TabBar pathname={usePathname() || '/'} />;
+}
+
+function TabBar({ pathname }: { pathname: string }) {
   const selectedId = pathname.startsWith('/consult')
     ? 'consult'
     : pathname.startsWith('/my')
