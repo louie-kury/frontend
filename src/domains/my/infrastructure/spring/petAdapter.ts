@@ -1,8 +1,12 @@
 import { matchApiUrl } from '@/config/apiuri';
-import type { PetDraft, PetPort } from '@/domains/my/application/port';
-import { speciesLabel, type MyPet } from '@/domains/my/domain/catalog';
-import { listPetCatalog } from '@/domains/my/infrastructure/mysql/petCatalog';
-import type { ApiSession } from '@/lib/apiSession';
+import type { PetCatalog, PetDraft, PetPort } from '@/domains/my/application/port';
+import {
+  speciesLabel,
+  type MyPet,
+  type PetBreedOption,
+  type PetSpeciesOption,
+} from '@/domains/my/domain/catalog';
+import { readApiSession, type ApiSession } from '@/lib/apiSession';
 import { springFetch } from '@/lib/fetchClients';
 import { PETS_UNAVAILABLE_MESSAGE, SESSION_REPLACED_MESSAGE } from '@/lib/gatewayAccess';
 
@@ -64,16 +68,35 @@ function mapPet(dto: PetDto): MyPet | null {
   };
 }
 
+type RemoteCatalog = {
+  species?: { id?: string; name?: string }[];
+  breeds?: { id?: string; speciesId?: string; name?: string }[];
+};
+
 async function listCatalog() {
-  try {
-    const catalog = await listPetCatalog();
-    if (!catalog.species.length) {
-      return { ok: false as const, message: '종 목록이 없습니다.' };
-    }
-    return { ok: true as const, catalog };
-  } catch {
+  const session = await readApiSession();
+  const response = await springFetch.get<RemoteCatalog>(matchApiUrl.pet.catalog, {
+    ...(session?.token ? bearer(session.token) : {}),
+    cache: 'no-store',
+    timeout: 8000,
+  });
+  const species = (response.data?.species ?? [])
+    .map((row): PetSpeciesOption | null => {
+      if (!row.id || !row.name) return null;
+      return { id: row.id, name: row.name, label: speciesLabel(row.name) };
+    })
+    .filter((row): row is PetSpeciesOption => Boolean(row));
+  const breeds = (response.data?.breeds ?? [])
+    .map((row): PetBreedOption | null => {
+      if (!row.id || !row.speciesId || !row.name) return null;
+      return { id: row.id, speciesId: row.speciesId, name: row.name };
+    })
+    .filter((row): row is PetBreedOption => Boolean(row));
+  if (!response.success || !species.length) {
     return { ok: false as const, message: '종과 품종 목록을 불러오지 못했습니다.' };
   }
+  const catalog: PetCatalog = { species, breeds };
+  return { ok: true as const, catalog };
 }
 
 function petBody(draft: PetDraft) {
