@@ -12,7 +12,7 @@ const nextConfig: NextConfig = {
       bodySizeLimit: '110mb',
     },
   },
-  serverExternalPackages: ['@prisma/client', 'prisma', 'mysql2'],
+  serverExternalPackages: ['@prisma/client', 'prisma', 'mysql2', 'kafkajs', 'mongodb'],
   cacheComponents: true,
   partialPrefetching: true,
 };

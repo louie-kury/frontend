@@ -26,8 +26,9 @@ export function inspectMediaFile(
   usage: MediaUsage,
   file: { name: string; type: string; size: number },
 ) {
-  const mime = normalizeMime(file.type);
   const named = mimeFromName(file.name);
+  const declared = normalizeMime(file.type);
+  const mime = declared || (named && blankType(file.type) ? named : '');
   if (!mime || !named || mime !== named) {
     return { ok: false as const, message: '파일 형식과 확장자가 맞지 않습니다.' };
   }
@@ -51,6 +52,11 @@ export function mediaObjectKey(prefix: string, usage: MediaUsage, mime: string) 
           ? 'webp'
           : 'mp4';
   return `${root}${usage.toLowerCase()}/${crypto.randomUUID()}.${extension}`;
+}
+
+function blankType(value: string) {
+  const mime = value.split(';', 1)[0]?.trim().toLowerCase() ?? '';
+  return mime === '' || mime === 'application/octet-stream';
 }
 
 function normalizeMime(value: string) {

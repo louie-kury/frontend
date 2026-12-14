@@ -7,12 +7,15 @@ import {
 } from '@/domains/find/domain/catalog';
 import { EmergencyMap } from '@/components/molecules/emergency-map';
 import { FilterLink } from '@/components/molecules/filter-link';
+import { FindHospitalCard } from '@/components/molecules/find-hospital-card';
 import { QuerySelect } from '@/components/molecules/query-select';
 import { SegmentLink } from '@/components/molecules/segment-link';
 import { BoardScreen } from '@/components/templates/board-screen';
 import { compactQuery, withQuery, type Query } from '@/lib/query';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Text } from '@/components/ui/type';
+
+const cardClass = 'rounded-[22px] bg-white p-4 shadow-[0_2px_8px_-4px_rgba(78,59,61,0.18)]';
 
 export function FindHospitals({ query }: { query: Query }) {
   const region = findRegions.includes(query.region as (typeof findRegions)[number])
@@ -35,6 +38,9 @@ export function FindHospitals({ query }: { query: Query }) {
     park: query.park === '1' ? '1' : '',
     map: mapOpen ? '' : '0',
   });
+  const filtering = Boolean(
+    keyword || district !== '전체' || query.night === '1' || query.park === '1',
+  );
   const items = findHospitals
     .filter((item) => {
       if (keyword && !`${item.name}${item.address}`.includes(keyword)) return false;
@@ -55,67 +61,86 @@ export function FindHospitals({ query }: { query: Query }) {
           수의사
         </SegmentLink>
       </SegmentedControl>
-      <Text weight="bold">병원 찾기</Text>
-      <form action="/find" className="flex gap-2">
-        <input
-          name="q"
-          defaultValue={keyword}
-          placeholder="지역·병원·수의사 명을 검색하세요."
-          aria-label="지역·병원·수의사 명을 검색하세요."
-          className="h-12 min-w-0 flex-1 rounded-xl border border-[#e6d8d2] bg-white px-3 text-[16px] text-[#4e3b3d] outline-none placeholder:text-[#8d7266]"
-        />
-        {Object.entries(state)
-          .filter(([key]) => key !== 'q')
-          .map(([key, value]) => (
-            <input key={key} type="hidden" name={key} value={value} />
-          ))}
-        <button
-          type="submit"
-          className="h-11 shrink-0 rounded-xl bg-[#4e3b3d] px-3 text-xs font-bold text-white"
-        >
-          검색
-        </button>
-      </form>
-      <div className="flex gap-2">
-        <QuerySelect
-          label="지역"
-          pathname="/find"
-          name="region"
-          value={region}
-          options={findRegions}
-          query={state}
-        />
-        <QuerySelect
-          label="구·군"
-          pathname="/find"
-          name="district"
-          value={district}
-          options={findDistricts}
-          query={{ ...state, district }}
-        />
-      </div>
-      <div className="flex gap-2">
-        <FilterLink
-          href={withQuery('/find', state, { night: query.night === '1' ? '' : '1' })}
-          pressed={query.night === '1'}
-        >
-          24시
-        </FilterLink>
-        <FilterLink
-          href={withQuery('/find', state, { park: query.park === '1' ? '' : '1' })}
-          pressed={query.park === '1'}
-        >
-          주차
-        </FilterLink>
-      </div>
+      <section className={`${cardClass} flex flex-col gap-4`}>
+        <form action="/find" className="flex flex-col gap-1.5">
+          <span className="text-xs font-medium text-[#8d7266]">검색</span>
+          <div className="flex gap-2">
+            <input
+              name="q"
+              defaultValue={keyword}
+              placeholder="병원 이름 또는 주소"
+              aria-label="병원 이름 또는 주소"
+              className="h-11 min-w-0 flex-1 rounded-xl border-0 bg-[#faf6f2] px-3 text-[16px] text-[#4e3b3d] outline-none placeholder:text-[#8d7266]"
+            />
+            {Object.entries(state)
+              .filter(([key]) => key !== 'q')
+              .map(([key, value]) => (
+                <input key={key} type="hidden" name={key} value={value} />
+              ))}
+            <button
+              type="submit"
+              className="h-11 shrink-0 rounded-xl bg-[#4e3b3d] px-4 text-sm font-bold text-white"
+            >
+              검색
+            </button>
+          </div>
+        </form>
+        <div className="grid grid-cols-2 gap-2">
+          <QuerySelect
+            label="지역"
+            layout="field"
+            pathname="/find"
+            name="region"
+            value={region}
+            options={findRegions}
+            query={state}
+          />
+          <QuerySelect
+            label="구·군"
+            layout="field"
+            pathname="/find"
+            name="district"
+            value={district}
+            options={findDistricts}
+            query={{ ...state, district }}
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-[#8d7266]">조건</span>
+            {filtering ? (
+              <Link
+                href={withQuery('/find', state, { q: '', district: '', night: '', park: '' })}
+                className="text-xs font-medium text-[#77565e]"
+              >
+                조건 지우기
+              </Link>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <FilterLink
+              href={withQuery('/find', state, { night: query.night === '1' ? '' : '1' })}
+              pressed={query.night === '1'}
+            >
+              24시
+            </FilterLink>
+            <FilterLink
+              href={withQuery('/find', state, { park: query.park === '1' ? '' : '1' })}
+              pressed={query.park === '1'}
+            >
+              주차
+            </FilterLink>
+          </div>
+        </div>
+      </section>
       <Link
         href={withQuery('/find', state, { map: mapOpen ? '0' : '' })}
-        className="text-sm font-bold text-[#4e3b3d]"
+        className="self-start text-sm font-medium text-[#4e3b3d]"
       >
-        {mapOpen ? '지도 접기' : '지도 펼치기'}
+        {mapOpen ? '지도 접기' : '지도 보기'}
       </Link>
       {mapOpen ? (
-        <div className="h-52">
+        <div className="h-64 shrink-0 overflow-hidden rounded-[22px] shadow-[0_2px_8px_-4px_rgba(78,59,61,0.18)]">
           <EmergencyMap
             lat={35.1145}
             lng={129.0403}
@@ -127,10 +152,11 @@ export function FindHospitals({ query }: { query: Query }) {
       ) : null}
       <div className="flex items-center justify-between">
         <Text size="caption" tone="muted">
-          검색결과 · 총 {items.length}건
+          검색결과 {items.length}곳
         </Text>
         <QuerySelect
           label="정렬"
+          layout="inline"
           pathname="/find"
           name="sort"
           value={sort}
@@ -139,27 +165,13 @@ export function FindHospitals({ query }: { query: Query }) {
         />
       </div>
       {items.length === 0 ? (
-        <Text className="py-16 text-center">검색된 내용이 없습니다.</Text>
+        <div className={`${cardClass} py-12 text-center`}>
+          <Text>검색된 병원이 없습니다.</Text>
+        </div>
       ) : (
-        <div className="-mx-5 border-t border-[#e6d8d2]">
+        <div className="flex flex-col gap-3">
           {items.map((item) => (
-            <Link
-              key={item.id}
-              href={`/find/hospitals/${item.id}`}
-              className="block border-b border-[#e6d8d2] px-5 py-3"
-            >
-              <p className="text-[16px] leading-6 font-medium text-[#4e3b3d]">{item.name}</p>
-              <p className="mt-0.5 text-[14px] leading-5 text-[#4e3b3d]">{item.address}</p>
-              <p className="mt-1 text-[13px] leading-5 text-[#8d7266]">
-                진료 {item.departments.join(' · ')}
-              </p>
-              <p className="text-[13px] leading-5 text-[#8d7266]">
-                {item.hours} · 수의사 {item.vets}명
-              </p>
-              <p className="mt-0.5 text-[12px] leading-4 text-[#8d7266]">
-                {item.badges.join(' · ')}
-              </p>
-            </Link>
+            <FindHospitalCard key={item.id} hospital={item} />
           ))}
         </div>
       )}

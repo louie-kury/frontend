@@ -9,7 +9,7 @@ type StartedUpload = {
   headers?: Record<string, string>;
 };
 
-type CompletedMedia = { mediaId?: string };
+type CompletedMedia = { mediaId?: string; fileUrl?: string };
 
 function auth(token: string, extra?: Record<string, string>) {
   return { headers: { Authorization: `Bearer ${token}`, ...extra } };
@@ -47,6 +47,29 @@ async function openUpload(input: Parameters<MediaRegistryPort['openUpload']>[0])
   };
 }
 
+async function uploadFile(input: Parameters<MediaRegistryPort['uploadFile']>[0]) {
+  const form = new FormData();
+  form.append('usage', input.usage);
+  form.append(
+    'file',
+    new Blob([copyBytes(input.body)], { type: input.contentType }),
+    input.filename,
+  );
+  const response = await springFetch.post<CompletedMedia>(
+    matchApiUrl.media.media,
+    form,
+    auth(input.accessToken, { 'Idempotency-Key': input.idempotencyKey }),
+  );
+  const mediaId = response.data?.mediaId ?? '';
+  if (!response.success || !mediaId) {
+    return {
+      ok: false as const,
+      message: response.message || '미디어 서버에 등록하지 못했습니다.',
+    };
+  }
+  return { ok: true as const, mediaId, key: mediaId };
+}
+
 async function completeUpload(input: Parameters<MediaRegistryPort['completeUpload']>[0]) {
   const response = await springFetch.post<CompletedMedia>(
     matchApiUrl.media.uploadComplete(input.uploadId),
@@ -65,7 +88,13 @@ async function completeUpload(input: Parameters<MediaRegistryPort['completeUploa
   };
 }
 
-export const springMediaRegistry: MediaRegistryPort = { openUpload, completeUpload };
+export const springMediaRegistry: MediaRegistryPort = { openUpload, completeUpload, uploadFile };
+
+function copyBytes(bytes: Uint8Array) {
+  const copy = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(copy).set(bytes);
+  return copy;
+}
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
