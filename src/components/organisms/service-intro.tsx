@@ -2,7 +2,7 @@ import Image from 'next/image';
 
 export function ServiceIntro() {
   return (
-    <aside className="absolute top-[47px] left-0 hidden h-[752px] w-[887px] flex-col gap-6 overflow-hidden rounded-3xl bg-[#f7e7db] p-8 lg:flex">
+    <aside className="absolute top-[47px] bottom-[47px] left-0 hidden max-h-[752px] w-[887px] flex-col gap-6 overflow-hidden rounded-3xl bg-[#f7e7db] p-8 lg:flex">
       <div className="flex w-full flex-col gap-4">
         <p className="text-xs leading-normal font-bold text-[#49382f]">SMALL PAWS. BIG LOVE.</p>
         <h2 className="text-[28px] leading-normal font-bold text-[#49382f]">
@@ -22,7 +22,7 @@ export function ServiceIntro() {
         width={500}
         height={342}
         draggable={false}
-        className="h-[342px] w-[500px] rounded-2xl object-cover"
+        className="h-[342px] max-h-[45%] min-h-0 w-[500px] rounded-2xl object-cover"
       />
       <div className="flex flex-col gap-2">
         <p className="text-[17px] leading-normal font-bold text-[#49382f]">
