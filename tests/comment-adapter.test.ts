@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mergeCommentPage, publicationNotice } from '@/domains/board/domain/comments';
+import {
+  mergeCommentPage,
+  publicationNotice,
+  withMyCommentProfile,
+} from '@/domains/board/domain/comments';
 import { getCommentPage, postComment } from '@/domains/board/infrastructure/spring/commentAdapter';
 import { springFetch } from '@/lib/fetchClients';
 
@@ -52,8 +56,69 @@ test('작성자 UUID만 있는 댓글과 삭제된 댓글을 함께 조회한다
   const result = await getCommentPage(created.postUuid, null, 0, 'latest', session);
   assert.ok(result.ok);
   assert.equal(result.items.comments[0].mine, true);
+  assert.equal(result.items.comments[0].authorName, '');
   assert.equal(result.items.comments[0].likes, 2);
   assert.equal(result.items.comments[1].canReply, false);
+  const mine = withMyCommentProfile(result.items, {
+    nickname: '루이',
+    profileImageUrl: '/api/media/current',
+  });
+  assert.equal(mine.comments[0].authorName, '루이');
+  assert.equal(mine.comments[0].authorPhoto, '/api/media/current');
+  assert.equal(mine.comments[1].authorPhoto, undefined);
+  assert.equal(mine.comments[1].mine, false);
+});
+
+test('공개 작성자 사진과 닉네임을 표시하고 본인 프로필 변경은 내 댓글에만 적용한다', async (t) => {
+  const mediaId = '66666666-6666-4666-8666-666666666666';
+  const other = '77777777-7777-4777-8777-777777777777';
+  const comment = {
+    ...created,
+    createdAt: '2026-12-13T09:00:00',
+    deleted: false,
+    likeCount: 0,
+    replyCount: 0,
+    author: {
+      memberUuid: session.accountId,
+      nickname: '쿠리',
+      displayName: '작성자',
+      profileMedia: { mediaId },
+    },
+  };
+  const content = [
+    comment,
+    {
+      ...comment,
+      commentUuid: '88888888-8888-4888-8888-888888888888',
+      authorUuid: other,
+      author: { memberUuid: other, displayName: '두부', profileImageUrl: '/old.png' },
+    },
+    { ...comment, commentUuid: other, deleted: true, content: null },
+  ];
+  t.mock.method(springFetch, 'get', async () => ({
+    success: true,
+    data: { content, hasNext: false },
+  }));
+  const result = await getCommentPage(created.postUuid, null, 0, 'latest', session);
+  assert.ok(result.ok);
+  const [mine, theirs, deleted] = result.items.comments;
+  assert.equal(mine.authorName, '쿠리');
+  assert.equal(mine.authorPhoto, `/api/media/${mediaId}`);
+  assert.equal(theirs.authorName, '두부');
+  assert.equal(theirs.authorPhoto, '/old.png');
+  assert.equal(deleted.mine, false);
+  assert.equal(deleted.authorPhoto, undefined);
+  assert.equal(deleted.authorName, '');
+  assert.equal(withMyCommentProfile(result.items, null), result.items);
+  const updated = withMyCommentProfile(result.items, { nickname: '단추', profileImageUrl: '' });
+  assert.equal(updated.comments[0].authorName, '단추');
+  assert.equal(updated.comments[0].authorPhoto, undefined);
+  assert.equal(updated.comments[1], theirs);
+  assert.equal(updated.comments[2], deleted);
+  const guest = await getCommentPage(created.postUuid, null, 0, 'latest', null);
+  assert.ok(guest.ok);
+  assert.equal(guest.items.comments[0].mine, false);
+  assert.equal(guest.items.comments[0].authorPhoto, `/api/media/${mediaId}`);
 });
 
 test('답글 페이지는 첫 화면의 항목 수와 별개로 서버가 집계한 직계 답글 수를 유지한다', async (t) => {
@@ -62,6 +127,7 @@ test('답글 페이지는 첫 화면의 항목 수와 별개로 서버가 집계
     commentUuid: '55555555-5555-4555-8555-555555555555',
     parentCommentUuid: created.commentUuid,
     depth: 2,
+    author: { memberUuid: created.authorUuid, nickname: '콩이', profileMedia: null },
     createdAt: '2026-12-13T09:01:00',
     deleted: false,
     likeCount: 0,
@@ -76,6 +142,8 @@ test('답글 페이지는 첫 화면의 항목 수와 별개로 서버가 집계
   assert.equal(result.items.totalElements, 21);
   assert.equal(result.items.nextPage, 1);
   assert.equal(result.items.comments[0].parentId, created.commentUuid);
+  assert.equal(result.items.comments[0].authorName, '콩이');
+  assert.equal(result.items.comments[0].authorPhoto, undefined);
   const next = mergeCommentPage(result.items, { ...result.items, nextPage: null });
   assert.equal(next.comments.length, 1);
   assert.equal(next.totalElements, 21);

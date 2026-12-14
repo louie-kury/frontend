@@ -21,6 +21,25 @@ export type CommentPage = {
 
 export type CommentSort = 'latest' | 'popular';
 
+export function withMyCommentProfile(
+  page: CommentPage,
+  profile: { nickname: string; profileImageUrl: string } | null,
+): CommentPage {
+  if (!profile) return page;
+  return {
+    ...page,
+    comments: page.comments.map((comment) =>
+      comment.mine && !comment.deleted
+        ? {
+            ...comment,
+            authorName: profile.nickname.trim() || comment.authorName,
+            authorPhoto: profile.profileImageUrl || undefined,
+          }
+        : comment,
+    ),
+  };
+}
+
 export function mergeCommentPage(current: CommentPage | undefined, page: CommentPage): CommentPage {
   const comments = new Map(current?.comments.map((comment) => [comment.id, comment]));
   for (const comment of page.comments) comments.set(comment.id, comment);
