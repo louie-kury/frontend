@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { CommunityRouteSkeleton } from '@/components/organisms/community-skeletons';
 import { BottomTabBar } from '@/components/organisms/bottom-tab-bar';
@@ -15,9 +15,20 @@ export function AppLoading({ pathname }: { pathname?: string }) {
   );
 }
 
-export function RouteSkeleton({ pathname: forced }: { pathname?: string }) {
-  const live = usePathname() || '/';
-  const pathname = forced || live;
+export function RouteSkeleton({ pathname }: { pathname?: string }) {
+  if (pathname) return <SkeletonView pathname={pathname} />;
+  return (
+    <Suspense fallback={<SkeletonView pathname="/" />}>
+      <LiveRouteSkeleton />
+    </Suspense>
+  );
+}
+
+function LiveRouteSkeleton() {
+  return <SkeletonView pathname={usePathname() || '/'} />;
+}
+
+function SkeletonView({ pathname }: { pathname: string }) {
   if (pathname.startsWith('/community')) return <CommunityRouteSkeleton pathname={pathname} />;
   if (pathname.startsWith('/auth/continue')) return <ContinueSkeleton />;
   if (pathname === '/signup') return <AuthFormSkeleton label="가입 화면을 불러오는 중입니다." />;
@@ -45,7 +56,7 @@ function HomeSkeleton() {
         <CardSkeleton />
         <CardSkeleton />
       </div>
-      <BottomTabBar />
+      <BottomTabBar pathname="/" />
     </ScreenStatus>
   );
 }
@@ -70,7 +81,7 @@ function MySkeleton({ pathname }: { pathname: string }) {
           </>
         )}
       </div>
-      <BottomTabBar />
+      <BottomTabBar pathname={pathname} />
     </ScreenStatus>
   );
 }
@@ -87,7 +98,7 @@ function FindSkeleton() {
         <CardSkeleton />
         <CardSkeleton />
       </div>
-      <BottomTabBar />
+      <BottomTabBar pathname="/find" />
     </ScreenStatus>
   );
 }
@@ -103,7 +114,7 @@ function ConsultSkeleton() {
         <CardSkeleton />
         <CardSkeleton />
       </div>
-      <BottomTabBar />
+      <BottomTabBar pathname="/consult" />
     </ScreenStatus>
   );
 }
@@ -117,7 +128,7 @@ function NoticeSkeleton() {
         <CardSkeleton />
         <CardSkeleton />
       </div>
-      <BottomTabBar />
+      <BottomTabBar pathname="/notices" />
     </ScreenStatus>
   );
 }
