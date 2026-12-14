@@ -9,6 +9,9 @@ export const matchApiUrl = {
     emailVerify: '/auth-service/api/auth/signup/email/verify',
     getUserData: '/auth-service/api/auth/me',
     account: '/auth-service/api/auth/accounts/me',
+    bffSessions: '/auth-service/api/auth/bff-sessions',
+    bffSessionRead: '/auth-service/api/auth/bff-sessions/read',
+    bffSessionDelete: '/auth-service/api/auth/bff-sessions/delete',
   },
   matching: {
     consultations: '/matching-service/api/consultations',
@@ -43,14 +46,16 @@ export const matchApiUrl = {
   },
   member: {
     me: '/member-service/api/members/me',
-    follow: (accountId: string) =>
-      `/member-service/api/members/me/following/${encodeURIComponent(accountId)}`,
-    following: (accountId: string) =>
-      `/member-service/api/members/${encodeURIComponent(accountId)}/following`,
-    followers: (accountId: string) =>
-      `/member-service/api/members/${encodeURIComponent(accountId)}/followers`,
-    followCounts: (accountId: string) =>
-      `/member-service/api/members/${encodeURIComponent(accountId)}/follow-counts`,
+    profile: (handle: string) => `/member-service/api/members/${encodeURIComponent(handle)}`,
+    // PUT 팔로우, DELETE 언팔로우
+    follow: (handle: string, targetHandle: string) =>
+      `/member-service/api/members/${encodeURIComponent(handle)}/following/${encodeURIComponent(targetHandle)}`,
+    following: (handle: string) =>
+      `/member-service/api/members/${encodeURIComponent(handle)}/following`,
+    followers: (handle: string) =>
+      `/member-service/api/members/${encodeURIComponent(handle)}/followers`,
+    followCounts: (handle: string) =>
+      `/member-service/api/members/${encodeURIComponent(handle)}/follow-counts`,
     internalProfile: (accountId: string) =>
       `/member-service/api/internal/profiles/${encodeURIComponent(accountId)}`,
     nicknameAvailability: '/member-service/api/internal/nicknames/availability',
