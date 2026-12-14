@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { unstable_rethrow } from 'next/navigation';
 import { ReplacedSessionOnce } from '@/components/auth/replaced-session';
+import { MyGate } from '@/components/molecules/my-gate';
 import { LogoutButton } from '@/components/organisms/logout-button';
 import { MyHome } from '@/components/organisms/my-home';
 import { loadMyPetsPage, loadMyProfilePage } from '@/domains/my/interface/actions';
@@ -19,7 +20,7 @@ async function Loader() {
   const profile = user ? await loadMyProfilePage() : null;
   const pets = user ? await loadMyPetsPage() : null;
   return (
-    <>
+    <MyGate>
       <ReplacedSessionOnce replaced={Boolean(pets?.replaced)} />
       <MyHome
         name={user ?? undefined}
@@ -29,7 +30,7 @@ async function Loader() {
         pets={pets?.pets ?? []}
         petError={pets && !pets.ok ? pets.message : ''}
       />
-    </>
+    </MyGate>
   );
 }
 

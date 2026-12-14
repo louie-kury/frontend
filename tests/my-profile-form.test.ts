@@ -102,12 +102,18 @@ function formHarness(
         return slots[index];
       },
     },
-    'next/navigation': { useRouter: () => ({ push: (route: string) => routes.push(route) }) },
+    'next/navigation': {
+      useRouter: () => ({
+        push: (route: string) => routes.push(route),
+        refresh: () => {},
+      }),
+    },
     '@/domains/my/interface/actions': { saveProfile: save, loadMyProfilePage },
     '@/domains/my/domain/catalog': { myProfile: { profilePublic: true } },
     '@/components/atoms/my-field': { myPrimaryClass: '' },
     '@/components/atoms/signup-text-input': { signupInputClass: '' },
     '@/components/molecules/my-avatar': { MyAvatar: 'avatar' },
+    '@/components/providers/AuthProvider': { useAuth: () => ({ setProfileImage: () => {} }) },
     '@/components/molecules/my-confirm': { MyConfirm: 'confirm' },
     '@/domains/media/interface/actions': { uploadMediaFile },
     '@/components/templates/my-screen': { MyScreen: 'main' },

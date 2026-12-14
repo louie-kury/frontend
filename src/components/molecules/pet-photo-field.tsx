@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { Camera } from 'lucide-react';
 import { uploadMediaFile } from '@/domains/media/interface/actions';
 import { Text } from '@/components/ui/type';
 
@@ -34,6 +35,7 @@ export function PetPhotoField({
 }) {
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
   const localPreview = useRef('');
 
   useEffect(() => {
@@ -41,6 +43,10 @@ export function PetPhotoField({
       if (localPreview.current) URL.revokeObjectURL(localPreview.current);
     };
   }, []);
+
+  function choosePhoto() {
+    if (!uploading) inputRef.current?.click();
+  }
 
   async function onPhoto(file: File | undefined) {
     if (!file) return;
@@ -70,36 +76,68 @@ export function PetPhotoField({
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-4">
-        <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg bg-[#f3ebe6] text-xs text-[#8d7266]">
-          {preview ? (
-            // The preview is the photo just chosen on this device, or the saved profile.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={preview} alt="" className="size-full object-cover" />
-          ) : (
-            '미리보기'
-          )}
-        </span>
-        <label className="flex min-w-0 flex-col gap-1 text-sm text-[#4e3b3d]">
-          <span className="font-medium">{uploading ? '올리는 중' : '사진 선택'}</span>
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+    <div className="flex flex-col gap-3">
+      {preview ? (
+        <div className="flex flex-col items-center gap-4 rounded-[22px] bg-white px-6 py-6 shadow-[0_2px_8px_-4px_rgba(78,59,61,0.18)]">
+          <div className="relative size-40">
+            {/* The preview is the photo just chosen on this device, or the saved profile. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={preview}
+              alt="선택한 반려동물 사진"
+              className="size-40 rounded-[28px] object-cover"
+            />
+            {uploading ? (
+              <span className="absolute inset-0 grid place-items-center rounded-[28px] bg-[#4e3b3d]/50 text-sm font-bold text-white">
+                올리는 중
+              </span>
+            ) : null}
+          </div>
+          <button
+            type="button"
             disabled={uploading}
-            onChange={(event) => {
-              void onPhoto(event.target.files?.[0]);
-              event.target.value = '';
-            }}
-          />
-        </label>
-      </div>
-      <Text size="caption" tone="muted">
-        JPG, PNG, WEBP · 10MB 이하
+            onClick={choosePhoto}
+            className="rounded-full bg-[#f7e7db] px-4 py-2 text-sm font-bold text-[#4e3b3d] disabled:text-[#8d7266]"
+          >
+            {uploading ? '올리는 중' : '다른 사진 선택'}
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          disabled={uploading}
+          onClick={choosePhoto}
+          className="flex w-full flex-col items-center gap-3 rounded-[22px] border border-dashed border-[#e6d8d2] bg-white px-6 py-8 text-center shadow-[0_2px_8px_-4px_rgba(78,59,61,0.18)]"
+        >
+          <span className="flex size-16 items-center justify-center rounded-full bg-[#f7e7db] text-[#4e3b3d]">
+            <Camera size={28} strokeWidth={1.75} aria-hidden />
+          </span>
+          <span className="text-base font-bold text-[#4e3b3d]">사진 등록</span>
+          <span className="text-sm leading-5 text-[#8d7266]">
+            앨범에서 반려동물 사진을 한 장 선택해 주세요.
+          </span>
+          <span className="rounded-full bg-[#4e3b3d] px-4 py-2 text-sm font-bold text-white">
+            사진 선택
+          </span>
+        </button>
+      )}
+      <Text size="caption" tone="muted" className="text-center">
+        JPG, PNG, WEBP · 10MB 이하 · 없어도 등록할 수 있어요
       </Text>
       <input type="hidden" name="profileMediaId" value={mediaId} />
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+        className="sr-only"
+        disabled={uploading}
+        onChange={(event) => {
+          void onPhoto(event.target.files?.[0]);
+          event.target.value = '';
+        }}
+      />
       {error ? (
-        <Text size="caption" tone="danger">
+        <Text size="caption" tone="danger" className="text-center">
           {error}
         </Text>
       ) : null}

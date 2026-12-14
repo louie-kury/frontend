@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from 'react';
 import Link from 'next/link';
-import { signOut } from 'next-auth/react';
+import { leaveSignedInSession } from '@/components/auth/leave-session';
 import { Bell, ChevronRight, LogOut, MapPin, MessageCircle, Pencil, UserRound } from 'lucide-react';
 import { IconImage } from '@/components/atoms/icon-image';
 import { LogoutConfirm } from '@/components/molecules/logout-confirm';
@@ -39,10 +39,8 @@ export function UserProfileButton() {
 
   function logout() {
     startLogout(async () => {
-      await signOut({ redirect: false });
       clearSession();
-      setConfirming(false);
-      setOpen(false);
+      await leaveSignedInSession();
     });
   }
 

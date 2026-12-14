@@ -1,19 +1,16 @@
 'use client';
 
 import { useState } from 'react';
-import { signOut } from 'next-auth/react';
+import { leaveSignedInSession } from '@/components/auth/leave-session';
 import { MyConfirm } from '@/components/molecules/my-confirm';
-import { useAuth } from '@/components/providers/AuthProvider';
 
 export function LogoutButton() {
-  const { clearSession } = useAuth();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
 
   async function logout() {
     setPending(true);
-    clearSession();
-    await signOut({ callbackUrl: '/' });
+    await leaveSignedInSession();
   }
 
   return (

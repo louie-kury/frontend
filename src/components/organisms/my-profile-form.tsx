@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   changedProfile,
@@ -11,17 +11,18 @@ import { myProfile } from '@/domains/my/domain/catalog';
 import type { AccountSnapshot } from '@/domains/my/application/port';
 import type { ProfileSaveResult } from '@/domains/my/application/saveProfileChanges';
 import { loadMyProfilePage, saveProfile } from '@/domains/my/interface/actions';
-import { myPrimaryClass } from '@/components/atoms/my-field';
-import { signupInputClass } from '@/components/atoms/signup-text-input';
+import { myInputClass, myLabelClass, myPrimaryClass } from '@/components/atoms/my-field';
 import { MyAvatar } from '@/components/molecules/my-avatar';
+import { useAuth } from '@/components/providers/AuthProvider';
 import { MyConfirm } from '@/components/molecules/my-confirm';
 import { uploadMediaFile } from '@/domains/media/interface/actions';
 import { MyScreen } from '@/components/templates/my-screen';
 import { ScreenForm } from '@/components/ui/screen';
 import { Text } from '@/components/ui/type';
 
-const titleClass = 'text-[26px] leading-9 font-bold text-[#4e3b3d]';
 const profileFields = ['name', 'nickname', 'phoneNumber', 'address'] as const;
+const fieldClass = `${myInputClass} aria-invalid:border-[#c4513a] disabled:bg-[#f7f1ee] disabled:text-[#8d7266]`;
+const cardClass = 'overflow-hidden rounded-[24px] border border-[#eadfd9] bg-white';
 type ProfileFieldErrors = Partial<Record<keyof ProfileDraft, string>>;
 
 function validateProfileDraft(
@@ -66,6 +67,7 @@ export function MyProfileForm({
   message?: string;
 }) {
   const router = useRouter();
+  const { setProfileImage } = useAuth();
   const formRef = useRef<HTMLFormElement>(null);
   const submitting = useRef(false);
   const uploadingPhoto = useRef(false);
@@ -193,6 +195,7 @@ export function MyProfileForm({
           mediaId: result.profile.profileMediaId,
           url: result.profile.profileImageUrl,
         });
+        if (result.profile.profileImageUrl) setProfileImage(result.profile.profileImageUrl);
       }
       if (result.ok || (result.profile && result.profile.profileMediaId !== savedPhoto.mediaId)) {
         setPhoto(null);
@@ -200,7 +203,10 @@ export function MyProfileForm({
         setPhotoOutcomeUnknown(true);
       }
       setSaveMessage(result.message);
-      if (result.ok) router.push('/my/profile?notice=saved');
+      if (result.ok) {
+        router.refresh();
+        router.push('/my/profile?notice=saved');
+      }
     } finally {
       submitting.current = false;
     }
@@ -271,27 +277,45 @@ export function MyProfileForm({
         ref={formRef}
         id="profile-form"
         onSubmit={(event) => startTransition(() => onSave(event))}
-        className="gap-8"
+        className="gap-4"
         aria-busy={pending}
       >
         {message ? <Text tone="danger">{message}</Text> : null}
         <fieldset disabled={pending} className="contents">
-          <section className="flex flex-col gap-3">
-            <h2 className={titleClass}>프로필 사진</h2>
-            <label className="flex w-fit cursor-pointer flex-col items-center gap-2">
-              {preview && !photoOutcomeUnknown ? (
-                // Preview is the file the user just picked.
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={preview}
-                  alt="새 프로필 사진 미리보기"
-                  className="size-24 rounded-full object-cover"
-                />
-              ) : (
-                <MyAvatar name={account?.name || nickname} size={96} imageUrl={savedPhoto.url} />
-              )}
-              <span className="text-sm font-bold text-[#4e3b3d]">
-                {uploading ? '사진 올리는 중…' : '사진 변경'}
+          <section className={`${cardClass} flex flex-col items-center px-5 py-6`}>
+            <label className="flex cursor-pointer flex-col items-center gap-3">
+              <span className="relative">
+                {preview && !photoOutcomeUnknown ? (
+                  // Preview is the file the user just picked.
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={preview}
+                    alt="새 프로필 사진 미리보기"
+                    className="size-24 rounded-full object-cover ring-4 ring-[#f7f1ee]"
+                  />
+                ) : (
+                  <span className="block rounded-full ring-4 ring-[#f7f1ee]">
+                    <MyAvatar
+                      name={account?.name || nickname}
+                      size={96}
+                      imageUrl={savedPhoto.url}
+                    />
+                  </span>
+                )}
+                <span className="absolute right-0 bottom-0 flex size-8 items-center justify-center rounded-full bg-[#4e3b3d] text-white ring-[3px] ring-white">
+                  <CameraMark />
+                </span>
+              </span>
+              <span className="text-center">
+                <span className="block text-lg leading-7 font-bold text-[#352c32]">
+                  {draft.name.trim() || nickname || '회원'}
+                </span>
+                <span className="mt-0.5 block text-xs leading-[18px] text-[#8d7266]">
+                  {draft.nickname || '닉네임을 입력해 주세요'}
+                </span>
+              </span>
+              <span className="rounded-full bg-[#f7f1ee] px-3 py-1.5 text-xs leading-[18px] font-bold text-[#77565e]">
+                {uploading ? '사진 올리는 중…' : photo ? '새 사진이 선택됨' : '사진 변경'}
               </span>
               <input
                 type="file"
@@ -304,148 +328,164 @@ export function MyProfileForm({
                 }}
               />
             </label>
-            <Text size="caption" tone="muted">
-              JPG·JPEG·PNG·WEBP / 10MB 이하
+            <Text size="caption" tone="muted" className="mt-3">
+              JPG·PNG·WEBP, 10MB 이하
             </Text>
             {photoError ? (
-              <Text size="caption" tone="danger">
+              <Text size="caption" tone="danger" className="mt-1">
                 {photoError}
               </Text>
             ) : null}
           </section>
-          <section className="flex flex-col gap-3">
-            <h2 className={titleClass}>성명</h2>
-            <input
-              name="name"
-              aria-label="성명"
-              value={draft.name}
-              onChange={(event) => updateDraft('name', event.target.value)}
-              disabled={!account}
-              aria-invalid={Boolean(fieldErrors.name)}
-              aria-describedby={fieldErrors.name ? 'profile-name-error' : 'name-help'}
-              placeholder={placeholder}
-              className={`${signupInputClass} aria-invalid:border-[#c4513a]`}
-            />
-            {fieldErrors.name ? (
-              <Text id="profile-name-error" size="caption" tone="danger">
-                {fieldErrors.name}
+          <section className={cardClass}>
+            <div className="px-4 pt-4 pb-1">
+              <Text weight="bold">기본 정보</Text>
+              <Text size="caption" tone="muted" className="mt-0.5">
+                사진, 성명, 닉네임, 연락처, 주소를 저장합니다.
               </Text>
-            ) : (
-              <Text id="name-help" size="caption" tone="muted">
-                앞뒤 공백을 제외하고 공백 없이 2~50자로 입력해 주세요.
-              </Text>
-            )}
-          </section>
-          <section className="flex flex-col gap-3">
-            <h2 className={titleClass}>닉네임</h2>
-            <input
-              name="nickname"
-              value={draft.nickname}
-              onChange={(event) => updateDraft('nickname', event.target.value)}
-              disabled={!nickname}
-              aria-label="닉네임"
-              aria-invalid={Boolean(fieldErrors.nickname)}
-              aria-describedby={fieldErrors.nickname ? 'profile-nickname-error' : undefined}
-              placeholder="닉네임"
-              className={`${signupInputClass} aria-invalid:border-[#c4513a]`}
-            />
-            {fieldErrors.nickname ? (
-              <Text id="profile-nickname-error" size="caption" tone="danger">
-                {fieldErrors.nickname}
-              </Text>
-            ) : null}
-          </section>
-          <section className="flex flex-col gap-3">
-            <h2 className={titleClass}>연락처</h2>
-            <input
-              name="phoneNumber"
-              aria-label="연락처"
-              value={draft.phoneNumber}
-              onChange={(event) => updateDraft('phoneNumber', event.target.value)}
-              disabled={!account}
-              inputMode="tel"
-              aria-invalid={Boolean(fieldErrors.phoneNumber)}
-              aria-describedby={
-                fieldErrors.phoneNumber ? 'profile-phoneNumber-error' : 'phone-help'
-              }
-              placeholder={placeholder}
-              className={`${signupInputClass} aria-invalid:border-[#c4513a]`}
-            />
-            {fieldErrors.phoneNumber ? (
-              <Text id="profile-phoneNumber-error" size="caption" tone="danger">
-                {fieldErrors.phoneNumber}
-              </Text>
-            ) : (
-              <Text id="phone-help" size="caption" tone="muted">
-                010으로 시작하는 숫자 11자리입니다. 등록된 연락처는 삭제할 수 없습니다.
-              </Text>
-            )}
-          </section>
-          <section className="flex flex-col gap-3">
-            <h2 className={titleClass}>주소</h2>
-            <input
-              name="address"
-              aria-label="주소"
-              value={draft.address}
-              onChange={(event) => updateDraft('address', event.target.value)}
-              disabled={!account}
-              aria-invalid={Boolean(fieldErrors.address)}
-              aria-describedby={fieldErrors.address ? 'profile-address-error' : 'address-help'}
-              placeholder={placeholder}
-              className={`${signupInputClass} aria-invalid:border-[#c4513a]`}
-            />
-            {fieldErrors.address ? (
-              <Text id="profile-address-error" size="caption" tone="danger">
-                {fieldErrors.address}
-              </Text>
-            ) : (
-              <Text id="address-help" size="caption" tone="muted">
-                주소는 1~255자입니다. 등록된 주소는 삭제할 수 없습니다.
-              </Text>
-            )}
-          </section>
-          <section className="flex flex-col gap-3">
-            <h2 className={titleClass}>이메일</h2>
-            <div className="flex h-14 items-center overflow-hidden rounded-xl border border-[#e6d8d2] bg-white">
-              <input
-                name="emailLocal"
-                value={emailLocal}
-                readOnly
-                placeholder={placeholder}
-                aria-label="이메일 아이디"
-                className="min-w-0 flex-1 bg-transparent px-3.5 text-base outline-none placeholder:text-[#8d7266]"
-              />
-              <span className="text-base text-[#8d7266]">@</span>
-              <input
-                name="emailDomain"
-                value={emailDomain}
-                readOnly
-                placeholder={placeholder}
-                aria-label="이메일 도메인"
-                className="min-w-0 flex-1 bg-transparent px-3.5 text-base outline-none placeholder:text-[#8d7266]"
-              />
+            </div>
+            <div className="divide-y divide-[#f3ebe7]">
+              {profileField({
+                label: '성명',
+                error: fieldErrors.name,
+                errorId: 'profile-name-error',
+                hint: '공백 없이 2~50자로 입력해 주세요.',
+                hintId: 'name-help',
+                children: (
+                  <input
+                    name="name"
+                    aria-label="성명"
+                    value={draft.name}
+                    onChange={(event) => updateDraft('name', event.target.value)}
+                    disabled={!account}
+                    aria-invalid={Boolean(fieldErrors.name)}
+                    aria-describedby={fieldErrors.name ? 'profile-name-error' : 'name-help'}
+                    placeholder={placeholder}
+                    className={fieldClass}
+                  />
+                ),
+              })}
+              {profileField({
+                label: '닉네임',
+                error: fieldErrors.nickname,
+                errorId: 'profile-nickname-error',
+                children: (
+                  <input
+                    name="nickname"
+                    value={draft.nickname}
+                    onChange={(event) => updateDraft('nickname', event.target.value)}
+                    disabled={!nickname}
+                    aria-label="닉네임"
+                    aria-invalid={Boolean(fieldErrors.nickname)}
+                    aria-describedby={fieldErrors.nickname ? 'profile-nickname-error' : undefined}
+                    placeholder="닉네임"
+                    className={fieldClass}
+                  />
+                ),
+              })}
+              {profileField({
+                label: '연락처',
+                error: fieldErrors.phoneNumber,
+                errorId: 'profile-phoneNumber-error',
+                hint: '010으로 시작하는 숫자 11자리입니다. 등록된 연락처는 삭제할 수 없습니다.',
+                hintId: 'phone-help',
+                children: (
+                  <input
+                    name="phoneNumber"
+                    aria-label="연락처"
+                    value={draft.phoneNumber}
+                    onChange={(event) => updateDraft('phoneNumber', event.target.value)}
+                    disabled={!account}
+                    inputMode="tel"
+                    aria-invalid={Boolean(fieldErrors.phoneNumber)}
+                    aria-describedby={
+                      fieldErrors.phoneNumber ? 'profile-phoneNumber-error' : 'phone-help'
+                    }
+                    placeholder={placeholder}
+                    className={fieldClass}
+                  />
+                ),
+              })}
+              {profileField({
+                label: '주소',
+                error: fieldErrors.address,
+                errorId: 'profile-address-error',
+                hint: '1~255자로 입력해 주세요. 등록된 주소는 삭제할 수 없습니다.',
+                hintId: 'address-help',
+                children: (
+                  <input
+                    name="address"
+                    aria-label="주소"
+                    value={draft.address}
+                    onChange={(event) => updateDraft('address', event.target.value)}
+                    disabled={!account}
+                    aria-invalid={Boolean(fieldErrors.address)}
+                    aria-describedby={
+                      fieldErrors.address ? 'profile-address-error' : 'address-help'
+                    }
+                    placeholder={placeholder}
+                    className={fieldClass}
+                  />
+                ),
+              })}
             </div>
           </section>
-          <section className="flex flex-col gap-3">
-            <h2 className={titleClass}>프로필 공개</h2>
-            <label className="flex min-h-11 items-center gap-2.5 text-sm text-[#4e3b3d]">
-              <input
-                type="checkbox"
-                name="profilePublic"
-                checked={open}
-                onChange={(event) => setOpen(event.target.checked)}
-                className="size-6 accent-[#4e3b3d]"
-              />
-              공개
+          <section className={cardClass}>
+            <div className="px-4 pt-4 pb-3">
+              <Text weight="bold">계정</Text>
+              <Text size="caption" tone="muted" className="mt-0.5">
+                이메일과 공개 설정은 이번 저장에 포함되지 않습니다.
+              </Text>
+            </div>
+            <div className="border-t border-[#f3ebe7] px-4 py-3.5">
+              <span className={myLabelClass}>이메일</span>
+              <div className="mt-1.5 flex h-14 items-center rounded-2xl border border-[#eadfd9] bg-[#f7f1ee] px-3.5">
+                <input
+                  name="emailLocal"
+                  value={emailLocal}
+                  readOnly
+                  placeholder={placeholder}
+                  aria-label="이메일 아이디"
+                  className="min-w-0 flex-1 bg-transparent text-base text-[#8d7266] outline-none placeholder:text-[#8d7266]"
+                />
+                <span className="text-base text-[#8d7266]">@</span>
+                <input
+                  name="emailDomain"
+                  value={emailDomain}
+                  readOnly
+                  placeholder={placeholder}
+                  aria-label="이메일 도메인"
+                  className="min-w-0 flex-1 bg-transparent px-2 text-base text-[#8d7266] outline-none placeholder:text-[#8d7266]"
+                />
+              </div>
+            </div>
+            <label className="flex items-center justify-between gap-4 border-t border-[#f3ebe7] px-4 py-3.5">
+              <span>
+                <span className={myLabelClass}>프로필 공개</span>
+                <Text size="caption" tone="muted" className="mt-0.5 block">
+                  다른 사용자가 이름과 내가 쓴 글을 볼 수 있어요.
+                </Text>
+              </span>
+              <span className="relative inline-flex shrink-0">
+                <input
+                  type="checkbox"
+                  name="profilePublic"
+                  checked={open}
+                  onChange={(event) => setOpen(event.target.checked)}
+                  aria-label="프로필 공개"
+                  className="peer sr-only"
+                />
+                <span
+                  aria-hidden
+                  className="block h-7 w-12 rounded-full bg-[#efe4dc] transition-colors peer-checked:bg-[#4e3b3d]"
+                />
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute top-0.5 left-0.5 size-6 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5"
+                />
+              </span>
             </label>
-            <Text size="caption" tone="muted">
-              내 프로필을 다른 사용자가 확인할 수 있습니다. 이름, 내가 쓴 글이 노출됩니다.
-            </Text>
           </section>
-          <Text size="caption" tone="muted">
-            프로필 사진·성명·연락처·주소·닉네임을 저장합니다. 이메일과 프로필 공개 설정은 이번
-            저장에 포함되지 않습니다.
-          </Text>
           {error ? (
             <Text size="caption" tone="danger">
               {profileErrors[error] ?? profileErrors.failed}
@@ -463,5 +503,52 @@ export function MyProfileForm({
         onConfirm={() => formRef.current?.requestSubmit()}
       />
     </MyScreen>
+  );
+}
+
+function profileField({
+  label,
+  error,
+  errorId,
+  hint,
+  hintId,
+  children,
+}: {
+  label: string;
+  error?: string;
+  errorId?: string;
+  hint?: string;
+  hintId?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5 px-4 py-3.5">
+      <span className={myLabelClass}>{label}</span>
+      {children}
+      {error ? (
+        <Text id={errorId} size="caption" tone="danger">
+          {error}
+        </Text>
+      ) : hint ? (
+        <Text id={hintId} size="caption" tone="muted">
+          {hint}
+        </Text>
+      ) : null}
+    </div>
+  );
+}
+
+function CameraMark() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <path
+        d="M2.4 5.4h2.1l.9-1.4h4.2l.9 1.4h2.1a1 1 0 0 1 1 1v6.1a1 1 0 0 1-1 1H2.4a1 1 0 0 1-1-1V6.4a1 1 0 0 1 1-1Z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+      <circle cx="8" cy="9" r="1.8" fill="none" stroke="currentColor" strokeWidth="1.4" />
+    </svg>
   );
 }

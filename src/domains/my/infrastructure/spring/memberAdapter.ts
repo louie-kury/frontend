@@ -14,7 +14,18 @@ type ProfileDto = {
   profileMedia?: unknown;
 };
 
-const profileMediaSchema = z.object({ mediaId: z.uuid() });
+const profileMediaSchema = z.object({
+  mediaId: z.uuid(),
+  fileUrl: z.string().nullish(),
+});
+
+function displayPhotoUrl(mediaId: string, fileUrl?: string | null) {
+  const given = fileUrl?.trim() ?? '';
+  if (/^https?:\/\//i.test(given)) return given;
+  const path = given.startsWith('/') ? given : `/media-service/api/media/${mediaId}/file`;
+  const base = (process.env.NEXT_PUBLIC_API_URL ?? '').replace(/\/$/, '');
+  return base ? `${base}${path}` : path;
+}
 
 function bearer(token: string) {
   return { headers: { Authorization: `Bearer ${token}` } };
@@ -43,7 +54,7 @@ function snapshot(dto: ProfileDto | null): ProfileSnapshot | null {
     statusMessage: typeof status === 'string' ? status : '',
     ...(media.success ? { profileMediaId: media.data.mediaId } : {}),
     profileImageUrl: media.success
-      ? `/api/media/${media.data.mediaId}`
+      ? displayPhotoUrl(media.data.mediaId, media.data.fileUrl)
       : typeof legacyPhoto === 'string'
         ? legacyPhoto
         : '',

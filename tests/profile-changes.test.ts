@@ -23,6 +23,12 @@ const profile = {
 };
 const baseline = { name: account.name, phoneNumber: '', address: '', nickname: '기존닉네임' };
 
+function displayablePhoto(mediaId: string) {
+  const base = (process.env.NEXT_PUBLIC_API_URL ?? '').replace(/\/$/, '');
+  const path = `/media-service/api/media/${mediaId}/file`;
+  return base ? `${base}${path}` : path;
+}
+
 function ports(fail: 'account' | 'nickname' | null = null) {
   const calls: string[] = [];
   const accounts: AccountPort = {
@@ -181,7 +187,7 @@ test('사진만 저장하면 PATCH에 ID가 전달되고 새 조회에 저장된
   assert.deepEqual(calls, []);
   const refreshed = await springMemberAdapter.readProfile(session);
   assert.ok(refreshed.ok);
-  assert.equal(refreshed.profile?.profileImageUrl, `/api/media/${mediaId}`);
+  assert.equal(refreshed.profile?.profileImageUrl, displayablePhoto(mediaId));
 });
 
 test('닉네임만 변경할 때 PATCH의 사진 ID를 생략하고 사진 저장 거절 후에도 이전 사진이 조회된다', async (t) => {
@@ -210,7 +216,7 @@ test('닉네임만 변경할 때 PATCH의 사진 ID를 생략하고 사진 저�
   assert.equal(photoResult.ok, false);
   const refreshed = await springMemberAdapter.readProfile(session);
   assert.ok(refreshed.ok);
-  assert.equal(refreshed.profile?.profileImageUrl, `/api/media/${previousId}`);
+  assert.equal(refreshed.profile?.profileImageUrl, displayablePhoto(previousId));
 });
 
 test('사진 PATCH 응답이 유실되면 본인 프로필 GET 한 번으로 결과를 확인한다', async (t) => {
