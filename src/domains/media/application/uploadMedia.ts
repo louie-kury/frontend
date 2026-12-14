@@ -20,16 +20,6 @@ export async function uploadMedia(registry: MediaRegistryPort, input: MediaUploa
   }
   const filename = fileName(input.filename, checked.mime);
   const idempotencyKey = crypto.randomUUID();
-  if (input.usage === 'MEMBER_PROFILE' || input.usage === 'PET_PROFILE') {
-    return registry.uploadFile({
-      usage: input.usage,
-      filename,
-      contentType: checked.mime,
-      body: input.body,
-      accessToken: input.accessToken,
-      idempotencyKey,
-    });
-  }
   const opened = await registry.openUpload({
     usage: input.usage,
     filename,

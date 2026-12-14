@@ -64,7 +64,10 @@ export function AuthProvider({
   const viewer =
     signedOut || !user
       ? null
-      : { ...user, profileImageUrl: photoOverride ?? (storedPhoto || user.profileImageUrl) };
+      : {
+          ...user,
+          profileImageUrl: photoOverride || user.profileImageUrl || storedPhoto,
+        };
   const value = {
     sessionKey: activeSession,
     isLoggedIn: Boolean(activeSession),

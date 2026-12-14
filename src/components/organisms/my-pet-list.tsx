@@ -38,7 +38,13 @@ export function MyPetList({
   return (
     <MyScreen
       title="반려동물 관리"
-      notice={notice === 'saved' ? '반려동물을 저장했습니다.' : undefined}
+      notice={
+        notice === 'saved'
+          ? '반려동물을 저장했습니다.'
+          : notice === 'saved-photo'
+            ? '반려동물은 저장했습니다. 사진 연결은 아직 지원되지 않아 사진은 저장되지 않았습니다.'
+            : undefined
+      }
       footer={
         selecting ? undefined : (
           <Link

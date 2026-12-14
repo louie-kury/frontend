@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { rememberProfileImage } from '@/lib/serverSession';
 import { redirect } from 'next/navigation';
 import {
   loadAccount,
@@ -148,7 +149,7 @@ export async function savePet(formData: FormData) {
   if (id) revalidatePath(`/my/pets/${id}`);
   revalidatePath('/my');
   revalidatePath('/');
-  redirect('/my/pets?notice=saved');
+  redirect(saved.photoSkipped ? '/my/pets?notice=saved-photo' : '/my/pets?notice=saved');
 }
 
 export async function saveProfile(input: unknown): Promise<ProfileSaveResult> {
@@ -157,6 +158,9 @@ export async function saveProfile(input: unknown): Promise<ProfileSaveResult> {
     return { ok: false, message: '다시 로그인한 후 정보를 수정해 주세요.' };
   }
   const result = await saveProfileChanges(accountGateway, memberGateway, session, input);
+  if (result.profile?.profileImageUrl) {
+    rememberProfileImage(session.accountId, result.profile.profileImageUrl);
+  }
   if (result.account || result.profile) {
     revalidatePath('/my/profile');
     revalidatePath('/my/profile/edit');

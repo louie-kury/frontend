@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { Bell } from 'lucide-react';
-import { signOut } from 'next-auth/react';
+import { leaveSignedInSession } from '@/components/auth/leave-session';
 import { IconImage } from '@/components/atoms/icon-image';
 import { LogoutConfirm } from '@/components/molecules/logout-confirm';
 import { useAuth } from '@/components/providers/AuthProvider';
@@ -20,9 +20,8 @@ export function BrandHeader({ tone = 'light' }: { tone?: 'light' | 'dark' }) {
 
   function logout() {
     startLogout(async () => {
-      await signOut({ redirect: false });
       clearSession();
-      setConfirming(false);
+      await leaveSignedInSession();
     });
   }
 

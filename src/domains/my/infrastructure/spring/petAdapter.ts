@@ -76,7 +76,7 @@ async function listCatalog() {
   }
 }
 
-function petBody(draft: PetDraft) {
+function petBody(draft: PetDraft, includePhoto = true) {
   return {
     name: draft.name,
     speciesId: draft.speciesId,
@@ -85,21 +85,35 @@ function petBody(draft: PetDraft) {
     isNeutered: draft.neutered,
     weight: draft.weight,
     birth: draft.birth,
-    ...(draft.profileMediaId ? { profileMediaId: draft.profileMediaId } : {}),
+    ...(includePhoto && draft.profileMediaId ? { profileMediaId: draft.profileMediaId } : {}),
   };
 }
 
+function photoLinkUnavailable(code: number | string) {
+  return code === 'MEDIA_SERVICE_UNAVAILABLE';
+}
+
 async function createPet(session: ApiSession, draft: PetDraft) {
-  const response = await springFetch.post<PetDto>(
+  let response = await springFetch.post<PetDto>(
     matchApiUrl.pet.pets,
     petBody(draft),
     bearer(session.token),
   );
+  // 개발 서버는 사진 연결을 아직 거절한다. 사진만 빼고 등록은 끝낸다.
+  let photoSkipped = false;
+  if (!response.success && photoLinkUnavailable(response.code) && draft.profileMediaId) {
+    response = await springFetch.post<PetDto>(
+      matchApiUrl.pet.pets,
+      petBody(draft, false),
+      bearer(session.token),
+    );
+    photoSkipped = response.success;
+  }
   const petId = response.data?.petId;
   if (!response.success || !petId) {
     return { ok: false as const, message: response.message || '반려동물을 등록하지 못했습니다.' };
   }
-  return { ok: true as const, petId };
+  return { ok: true as const, petId, ...(photoSkipped ? { photoSkipped: true } : {}) };
 }
 
 function petListFailure(code: number | string, message: string) {
@@ -149,15 +163,24 @@ async function readPet(session: ApiSession, petId: string) {
 }
 
 async function updatePet(session: ApiSession, petId: string, draft: PetDraft) {
-  const response = await springFetch.patch(
+  let response = await springFetch.patch(
     matchApiUrl.pet.pet(petId),
     petBody(draft),
     bearer(session.token),
   );
+  let photoSkipped = false;
+  if (!response.success && photoLinkUnavailable(response.code) && draft.profileMediaId) {
+    response = await springFetch.patch(
+      matchApiUrl.pet.pet(petId),
+      petBody(draft, false),
+      bearer(session.token),
+    );
+    photoSkipped = response.success;
+  }
   if (!response.success) {
     return { ok: false as const, message: response.message || '반려동물을 수정하지 못했습니다.' };
   }
-  return { ok: true as const };
+  return { ok: true as const, ...(photoSkipped ? { photoSkipped: true } : {}) };
 }
 
 async function deletePets(session: ApiSession, petIds: string[]) {
