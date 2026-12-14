@@ -36,7 +36,8 @@ export type PetDraft = {
   neutered: boolean;
   weight: number | null;
   birth: string | null;
-  profileMediaId: string | null;
+  profileMediaId?: string | null;
+  requestKey?: string;
 };
 
 export type PetCatalog = {
@@ -68,7 +69,7 @@ export type PetPort = {
   createPet(
     session: ApiSession,
     draft: PetDraft,
-  ): Promise<{ ok: true; petId: string; photoSkipped?: boolean } | { ok: false; message: string }>;
+  ): Promise<{ ok: true; petId: string } | { ok: false; message: string }>;
   readPet(
     session: ApiSession,
     petId: string,
@@ -77,7 +78,7 @@ export type PetPort = {
     session: ApiSession,
     petId: string,
     draft: PetDraft,
-  ): Promise<{ ok: true; photoSkipped?: boolean } | { ok: false; message: string }>;
+  ): Promise<{ ok: true } | { ok: false; message: string }>;
   deletePets(
     session: ApiSession,
     petIds: string[],
