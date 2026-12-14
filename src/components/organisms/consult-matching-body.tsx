@@ -97,9 +97,11 @@ export function ConsultMatchingBody({
             <Text as="span" size="caption" className="block">
               {name}
             </Text>
-            <Text as="span" size="caption" tone="muted" className="mt-1 block">
-              {meta}
-            </Text>
+            {meta && meta !== name ? (
+              <Text as="span" size="caption" tone="muted" className="mt-1 block">
+                {meta}
+              </Text>
+            ) : null}
           </Section>
         </Section>
         <button

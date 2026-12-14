@@ -254,7 +254,6 @@ async function readStream(
       else resolve();
     };
     stream.on('error', (error) => finish(error));
-    stream.on('close', () => finish());
     stream.on('change', (change) => {
       chain = chain
         .then(async () => {
