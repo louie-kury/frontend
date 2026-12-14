@@ -1,12 +1,24 @@
 'use client';
 
+import { Suspense } from 'react';
 import { usePathname } from 'next/navigation';
 import { BoardScreen } from '@/components/templates/board-screen';
 import { Skeleton } from '@/components/ui/skeleton';
 
-export function CommunityRouteSkeleton({ pathname: forced }: { pathname?: string }) {
-  const live = usePathname() || '/community';
-  const pathname = forced || live;
+export function CommunityRouteSkeleton({ pathname }: { pathname?: string }) {
+  if (pathname) return <CommunityByPath pathname={pathname} />;
+  return (
+    <Suspense fallback={<CommunityByPath pathname="/community" />}>
+      <LiveCommunitySkeleton />
+    </Suspense>
+  );
+}
+
+function LiveCommunitySkeleton() {
+  return <CommunityByPath pathname={usePathname() || '/community'} />;
+}
+
+function CommunityByPath({ pathname }: { pathname: string }) {
   if (pathname === '/community/new') return <CommunityComposerSkeleton title="커뮤니티 글쓰기" />;
   if (pathname.endsWith('/edit')) return <CommunityComposerSkeleton title="커뮤니티 글 수정" />;
   if (pathname === '/community/share') return <CommunityShareSkeleton />;
@@ -19,6 +31,7 @@ export function CommunityListSkeleton() {
   return (
     <BoardScreen
       title="커뮤니티"
+      tabPath="/community"
       bar={
         <>
           <div className="flex gap-4">
@@ -47,6 +60,7 @@ export function CommunityDetailSkeleton() {
     <BoardScreen
       title="커뮤니티"
       backHref="/community"
+      tabPath="/community"
       footer={
         <div className="flex items-center gap-3 border-t border-[#efe4dc] pt-2">
           <Skeleton className="h-11 min-w-0 flex-1" />
@@ -78,7 +92,7 @@ export function CommunityDetailSkeleton() {
 
 export function CommunityComposerSkeleton({ title }: { title: string }) {
   return (
-    <BoardScreen title={title} backHref="/community">
+    <BoardScreen title={title} backHref="/community" tabPath="/community">
       <FeedStatus label="작성 화면을 불러오는 중">
         <FieldSkeleton />
         <FieldSkeleton />
@@ -97,6 +111,7 @@ export function CommunityShareSkeleton() {
     <BoardScreen
       title="상담 공유"
       backHref="/community"
+      tabPath="/community"
       footer={<Skeleton className="h-14 w-full rounded-2xl" />}
     >
       <FeedStatus label="상담 공유 화면을 불러오는 중">
