@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState, useSyncExternalStore } from 'react';
+import { createContext, useCallback, useContext, useState, useSyncExternalStore } from 'react';
 
 export type AuthViewer = {
   name: string;
@@ -56,10 +56,10 @@ export function AuthProvider({
   const signedOut = hiddenSession !== null && hiddenSession === sessionKey;
   const activeSession = signedOut ? null : sessionKey;
 
-  function setProfileImage(url: string) {
+  const setProfileImage = useCallback((url: string) => {
     setPhotoOverride(url);
     window.sessionStorage.setItem(PHOTO_KEY, url);
-  }
+  }, []);
 
   const viewer =
     signedOut || !user

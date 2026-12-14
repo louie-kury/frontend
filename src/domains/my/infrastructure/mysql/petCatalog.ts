@@ -15,6 +15,7 @@ export async function listPetCatalog() {
     user: process.env.MYSQL_USERNAME || '',
     password: process.env.MYSQL_PASSWORD || '',
     database: 'svc_pet',
+    connectTimeout: 3000,
   });
   try {
     const [speciesRows] = await connection.query(
