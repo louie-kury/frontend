@@ -72,7 +72,7 @@ export function MyHome({
               전체
             </Link>
           </div>
-          {petError ? (
+          {petError && pets.length > 0 ? (
             <Text size="caption" tone="muted" className="px-1">
               {petError}
             </Text>

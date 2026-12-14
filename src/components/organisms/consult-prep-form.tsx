@@ -46,13 +46,11 @@ export function ConsultPrepForm({
   notice,
   pets,
   signedOut,
-  petMessage,
 }: {
   draft: ConsultDraft;
   notice: boolean;
   pets: MyPet[];
   signedOut: boolean;
-  petMessage: string;
 }) {
   const [state, formAction, isPending] = useActionState(submitConsultPrep, consultPrepView(draft));
   const [profileOpen, setProfileOpen] = useState(false);
@@ -141,7 +139,7 @@ export function ConsultPrepForm({
               onVerticalScroll={() => {}}
             />
           ) : (
-            <PetRegisterGuide signedOut={signedOut} message={petMessage} />
+            <PetRegisterGuide signedOut={signedOut} />
           )}
           {hasPet && pet ? (
             <>
@@ -209,21 +207,16 @@ export function ConsultPrepForm({
   );
 }
 
-function PetRegisterGuide({ signedOut, message }: { signedOut: boolean; message: string }) {
-  const unavailable = !signedOut && Boolean(message);
+function PetRegisterGuide({ signedOut }: { signedOut: boolean }) {
   return (
     <div className="mx-5 mt-4 rounded-[22px] border border-[#e6d8d2] bg-white px-5 py-6 text-center">
       <Text weight="bold">
-        {signedOut
-          ? '로그인 후 반려동물을 등록해 주세요.'
-          : unavailable
-            ? '반려동물을 불러오지 못했어요'
-            : '등록된 반려동물이 없습니다.'}
+        {signedOut ? '로그인 후 반려동물을 등록해 주세요.' : '등록된 반려동물이 없습니다.'}
       </Text>
       <Text size="caption" tone="muted" className="mt-2">
         {signedOut
           ? '상담은 내가 등록한 반려동물로 진행합니다.'
-          : message || '상담을 시작하려면 반려동물을 먼저 등록해 주세요.'}
+          : '상담을 시작하려면 반려동물을 먼저 등록해 주세요.'}
       </Text>
       <Link
         href={signedOut ? '/login?callbackUrl=%2Fconsult' : '/my/pets/new'}

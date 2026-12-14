@@ -36,7 +36,6 @@ async function ConsultPrepLoader({ searchParams }: { searchParams: Promise<{ not
         notice={query.notice === 'address'}
         pets={pets}
         signedOut={loaded.signedOut}
-        petMessage={loaded.ok ? '' : loaded.message}
       />
     </>
   );
