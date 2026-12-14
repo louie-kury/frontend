@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { FindVetReviews } from '@/components/organisms/find-vet-reviews';
 import { firstQuery } from '@/lib/query';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
 const sorts = ['최신순', '별점 높은 순', '별점 낮은 순'] as const;
 
@@ -12,7 +13,7 @@ export default function VetReviewsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   return (
-    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+    <Suspense fallback={<RouteSkeleton />}>
       <Loader params={params} searchParams={searchParams} />
     </Suspense>
   );

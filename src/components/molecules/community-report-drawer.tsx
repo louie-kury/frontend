@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/app-link';
 import { myInputClass, myLabelClass, myPrimaryClass } from '@/components/atoms/my-field';
 import { BottomDrawer } from '@/components/molecules/bottom-drawer';
 import { Text, textClass } from '@/components/ui/type';

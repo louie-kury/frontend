@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/app-link';
 import { reservations, type ReservationStatus } from '@/domains/my/domain/catalog';
 import { ConfirmLink } from '@/components/molecules/confirm-link';
 import { MyFact } from '@/components/molecules/my-fact';

@@ -3,6 +3,7 @@ import { inquiryCategories } from '@/domains/my/domain/catalog';
 import { MyGate } from '@/components/molecules/my-gate';
 import { MyInquiryList } from '@/components/organisms/my-inquiry-list';
 import { firstQuery } from '@/lib/query';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
 export default function InquiriesPage({
   searchParams,
@@ -10,7 +11,7 @@ export default function InquiriesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   return (
-    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+    <Suspense fallback={<RouteSkeleton />}>
       <Loader searchParams={searchParams} />
     </Suspense>
   );

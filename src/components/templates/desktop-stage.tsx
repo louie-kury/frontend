@@ -9,7 +9,7 @@ export function DesktopStage({ children }: { children: ReactNode }) {
         <div className="relative z-10 h-full min-h-0 w-full scrollbar-none overflow-hidden lg:absolute lg:top-0 lg:left-[550px] lg:h-[846px] lg:w-[412px] lg:min-w-[412px] lg:rounded-[46px] lg:bg-[#111] lg:p-[11px] lg:shadow-[0_18px_40px_rgba(73,56,47,0.18)]">
           <div
             id="app-screen"
-            className="relative h-full min-h-0 w-full scrollbar-none overflow-hidden lg:rounded-[36px]"
+            className="relative h-full min-h-0 w-full scrollbar-none overflow-hidden bg-[#faf6f2] lg:rounded-[36px]"
           >
             {children}
           </div>

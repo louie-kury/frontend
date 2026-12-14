@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/app-link';
 import { submitConsultDone } from '@/domains/consult/interface/actions';
 import type { ConsultDraft } from '@/domains/consult/domain/model';
 import { ConsultIcon } from '@/components/atoms/consult-icon';

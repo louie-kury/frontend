@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 import { SignupWizard } from '@/components/templates/signup-wizard';
 
 export default function SignupPage({
@@ -7,7 +8,7 @@ export default function SignupPage({
   searchParams: Promise<{ method?: string }>;
 }) {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<RouteSkeleton />}>
       <SignupContent searchParams={searchParams} />
     </Suspense>
   );

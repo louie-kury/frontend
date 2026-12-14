@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/app-link';
 import { ConsultSubmitButton } from '@/components/atoms/consult-submit-button';
 import {
   EmergencyMap,

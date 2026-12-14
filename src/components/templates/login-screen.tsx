@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/ui/app-link';
 import { AuthIcon } from '@/components/auth/auth-icon';
 import { GoogleLoginButton } from '@/components/molecules/google-login-button';
 import { KakaoLoginButton } from '@/components/molecules/kakao-login-button';

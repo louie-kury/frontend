@@ -2,6 +2,8 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { Noto_Sans_KR } from 'next/font/google';
 import AuthShell from '@/components/providers/AuthShell';
+import { NavigationVeil } from '@/components/templates/link-pending';
+import { AppLoading } from '@/components/templates/route-skeleton';
 import './globals.css';
 
 const notoSansKr = Noto_Sans_KR({
@@ -18,10 +20,11 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="ko" className={`${notoSansKr.variable} h-dvh`}>
-      <body className="h-dvh min-h-0 font-sans antialiased">
-        <Suspense fallback={null}>
+      <body className="h-dvh min-h-0 bg-[#faf6f2] font-sans text-[#4e3b3d] antialiased">
+        <Suspense fallback={<AppLoading />}>
           <AuthShell>{children}</AuthShell>
         </Suspense>
+        <NavigationVeil />
       </body>
     </html>
   );

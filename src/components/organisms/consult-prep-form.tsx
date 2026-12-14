@@ -1,7 +1,7 @@
 'use client';
 
 import { startTransition, useActionState, useState, useTransition } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/app-link';
 import { ConsultPendingProvider } from '@/components/atoms/consult-pending';
 import { pets as samplePets, type PetTheme } from '@/components/home/home-data';
 import { myPrimaryClass } from '@/components/atoms/my-field';

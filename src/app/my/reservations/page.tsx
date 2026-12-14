@@ -4,6 +4,7 @@ import { MyGate } from '@/components/molecules/my-gate';
 import { MyReservations } from '@/components/organisms/my-reservations';
 import { ReservationPetFilter } from '@/components/organisms/reservation-pet-filter';
 import { compactQuery, firstQuery } from '@/lib/query';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
 const statuses = ['waiting', 'confirmed', 'cancelled'] as const;
 const sorts = ['신청일자 순', '내원일자 순', '병원 순'] as const;
@@ -14,7 +15,7 @@ export default function ReservationsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   return (
-    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+    <Suspense fallback={<RouteSkeleton />}>
       <Loader searchParams={searchParams} />
     </Suspense>
   );

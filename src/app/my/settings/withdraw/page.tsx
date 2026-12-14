@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { MyGate } from '@/components/molecules/my-gate';
 import { MyWithdraw } from '@/components/organisms/my-withdraw';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
 export default function WithdrawPage({
   searchParams,
@@ -8,7 +9,7 @@ export default function WithdrawPage({
   searchParams: Promise<{ error?: string }>;
 }) {
   return (
-    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+    <Suspense fallback={<RouteSkeleton />}>
       <WithdrawLoader searchParams={searchParams} />
     </Suspense>
   );

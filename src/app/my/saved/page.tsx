@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { MyGate } from '@/components/molecules/my-gate';
 import { MySaved } from '@/components/organisms/my-saved';
 import { firstQuery } from '@/lib/query';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
 export default function SavedPage({
   searchParams,
@@ -9,7 +10,7 @@ export default function SavedPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   return (
-    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+    <Suspense fallback={<RouteSkeleton />}>
       <Loader searchParams={searchParams} />
     </Suspense>
   );

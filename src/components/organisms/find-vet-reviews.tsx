@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/ui/app-link';
 import { findVet, reviewsFor } from '@/domains/find/domain/catalog';
 import { QuerySelect } from '@/components/molecules/query-select';
 import { BoardScreen } from '@/components/templates/board-screen';

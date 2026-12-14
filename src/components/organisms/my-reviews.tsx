@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/app-link';
 import { careRecord } from '@/domains/my/domain/catalog';
 import { saveReview } from '@/domains/my/interface/actions';
 import { BottomDrawer } from '@/components/molecules/bottom-drawer';

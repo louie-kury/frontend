@@ -1,12 +1,13 @@
 import { Suspense } from 'react';
 import { NoticeDetail } from '@/components/organisms/notice-detail';
 import { loadNoticeDetail } from '@/domains/board/interface/actions';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function NoticeDetailPage({ params }: { params: Promise<{ id: string }> }) {
   return (
-    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+    <Suspense fallback={<RouteSkeleton />}>
       <NoticeLoader params={params} />
     </Suspense>
   );

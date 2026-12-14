@@ -4,6 +4,7 @@ import { MyPosts } from '@/components/organisms/my-posts';
 import { loadMyPostsPage } from '@/domains/board/interface/actions';
 import type { MyPost } from '@/domains/my/domain/catalog';
 import { firstQuery } from '@/lib/query';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
 export default function PostsPage({
   searchParams,
@@ -11,7 +12,7 @@ export default function PostsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   return (
-    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+    <Suspense fallback={<RouteSkeleton />}>
       <Loader searchParams={searchParams} />
     </Suspense>
   );

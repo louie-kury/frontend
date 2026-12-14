@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useMemo, useState, useTransition } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/app-link';
 import { useRouter } from 'next/navigation';
 import { communityFeedPlaceholder, type BoardPost } from '@/domains/board/domain/catalog';
 import { communityFeedImage, toBoardPost } from '@/domains/board/domain/feed';

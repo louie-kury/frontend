@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { MyGate } from '@/components/molecules/my-gate';
 import { MyPetForm } from '@/components/organisms/my-pet-form';
 import { loadMyPetPage, loadPetOptions } from '@/domains/my/interface/actions';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
 export default function EditPetPage({
   params,
@@ -12,7 +13,7 @@ export default function EditPetPage({
   searchParams: Promise<{ error?: string }>;
 }) {
   return (
-    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+    <Suspense fallback={<RouteSkeleton />}>
       <EditPetLoader params={params} searchParams={searchParams} />
     </Suspense>
   );

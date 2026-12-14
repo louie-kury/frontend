@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/ui/app-link';
 import { ProfileMark } from '@/components/atoms/profile-mark';
 import { Text, textClass } from '@/components/ui/type';
 

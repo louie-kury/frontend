@@ -3,6 +3,7 @@ import { ReplacedSessionOnce } from '@/components/auth/replaced-session';
 import { ConsultPrepForm } from '@/components/organisms/consult-prep-form';
 import { readConsultDraft } from '@/domains/consult/application/consultService';
 import { loadMyPetsPage } from '@/domains/my/interface/actions';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
 export default function ConsultPage({
   searchParams,
@@ -10,7 +11,7 @@ export default function ConsultPage({
   searchParams: Promise<{ notice?: string }>;
 }) {
   return (
-    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+    <Suspense fallback={<RouteSkeleton />}>
       <ConsultPrepLoader searchParams={searchParams} />
     </Suspense>
   );

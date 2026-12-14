@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/app-link';
 import { useRouter } from 'next/navigation';
 import { careRecord, chatMessages } from '@/domains/my/domain/catalog';
 import { MyConfirm } from '@/components/molecules/my-confirm';

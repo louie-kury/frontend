@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/app-link';
 import type { BoardPet, BoardShare } from '@/domains/board/domain/catalog';
 import { AuthorLine } from '@/components/atoms/author-line';
 import { BoardPostImages } from '@/components/atoms/board-post-images';
