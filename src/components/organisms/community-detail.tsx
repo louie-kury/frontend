@@ -283,7 +283,7 @@ export function CommunityDetail({
                   className={`min-w-0 flex-1 truncate ${textClass({ size: 'caption', tone: 'muted' })}`}
                 >
                   <Text as="span" size="caption" weight="medium">
-                    {replyTo.authorName}
+                    {replyTo.authorName || '알 수 없는 사용자'}
                   </Text>
                   에게 답글
                 </p>
@@ -323,7 +323,11 @@ export function CommunityDetail({
                   }
                 }}
                 placeholder={replyTo ? '답글을 입력해주세요.' : '댓글을 입력해주세요.'}
-                aria-label={replyTo ? `${replyTo.authorName}에게 답글` : '댓글을 입력해주세요.'}
+                aria-label={
+                  replyTo
+                    ? `${replyTo.authorName || '알 수 없는 사용자'}에게 답글`
+                    : '댓글을 입력해주세요.'
+                }
                 className={`max-h-36 min-h-11 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent py-2.5 outline-none placeholder:text-[#8d7266] ${textClass({ size: 'lead' })}`}
               />
               <button
@@ -707,7 +711,9 @@ function CommentBlock({
         <ProfileMark src={comment.authorPhoto} name={comment.authorName} size={32} />
         <div className="min-w-0 flex-1">
           <p className="text-sm leading-[22px] break-words text-[#4e3b3d]">
-            <span className="font-medium">{comment.authorName}</span>
+            {!comment.deleted ? (
+              <span className="font-medium">{comment.authorName || '알 수 없는 사용자'}</span>
+            ) : null}
             {comment.mine ? (
               <span className="ml-1 text-xs leading-[18px] font-normal text-[#8d7266]">나</span>
             ) : null}

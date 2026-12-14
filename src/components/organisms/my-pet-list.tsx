@@ -38,7 +38,13 @@ export function MyPetList({
   return (
     <MyScreen
       title="반려동물 관리"
-      notice={notice === 'saved' ? '반려동물을 저장했습니다.' : undefined}
+      notice={
+        notice === 'saved'
+          ? '반려동물을 저장했습니다.'
+          : notice === 'saved-photo'
+            ? '반려동물은 저장했습니다. 사진 연결은 아직 지원되지 않아 사진은 저장되지 않았습니다.'
+            : undefined
+      }
       footer={
         selecting ? undefined : (
           <Link
@@ -68,12 +74,12 @@ export function MyPetList({
           </button>
         ) : null}
       </div>
-      {error || actionError ? (
+      {actionError || (error && visible.length > 0) ? (
         <Text tone="muted" className="py-6 text-center">
           {actionError || error}
         </Text>
       ) : null}
-      {visible.length === 0 && !error ? (
+      {visible.length === 0 ? (
         <div className="flex flex-col items-center rounded-[22px] bg-white px-5 py-10 text-center shadow-[0_2px_8px_-4px_rgba(78,59,61,0.18)]">
           <span className="flex size-16 items-center justify-center rounded-full bg-[#f3ebe7]">
             <PetIcon name="paw" className="size-8" />

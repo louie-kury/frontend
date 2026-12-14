@@ -18,13 +18,15 @@ export async function uploadMedia(registry: MediaRegistryPort, input: MediaUploa
   if (!checked.ok) {
     return checked;
   }
+  const filename = fileName(input.filename, checked.mime);
+  const idempotencyKey = crypto.randomUUID();
   const opened = await registry.openUpload({
     usage: input.usage,
-    filename: fileName(input.filename, checked.mime),
+    filename,
     contentType: checked.mime,
     size: input.body.byteLength,
     accessToken: input.accessToken,
-    idempotencyKey: crypto.randomUUID(),
+    idempotencyKey,
   });
   if (!opened.ok) {
     return opened;

@@ -108,16 +108,15 @@ function petBody(draft: PetDraft) {
     isNeutered: draft.neutered,
     weight: draft.weight,
     birth: draft.birth,
-    ...(draft.profileMediaId ? { profileMediaId: draft.profileMediaId } : {}),
+    ...(draft.profileMediaId === undefined ? {} : { profileMediaId: draft.profileMediaId }),
   };
 }
 
 async function createPet(session: ApiSession, draft: PetDraft) {
-  const response = await springFetch.post<PetDto>(
-    matchApiUrl.pet.pets,
-    petBody(draft),
-    bearer(session.token),
-  );
+  const { headers } = bearer(session.token);
+  const response = await springFetch.post<PetDto>(matchApiUrl.pet.pets, petBody(draft), {
+    headers: { ...headers, ...(draft.requestKey ? { 'Idempotency-Key': draft.requestKey } : {}) },
+  });
   const petId = response.data?.petId;
   if (!response.success || !petId) {
     return { ok: false as const, message: response.message || '반려동물을 등록하지 못했습니다.' };

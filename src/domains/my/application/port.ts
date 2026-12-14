@@ -36,7 +36,8 @@ export type PetDraft = {
   neutered: boolean;
   weight: number | null;
   birth: string | null;
-  profileMediaId: string | null;
+  profileMediaId?: string | null;
+  requestKey?: string;
 };
 
 export type PetCatalog = {

@@ -58,7 +58,7 @@ async function assignedVet(draft: ConsultDraft) {
     }
   }
   try {
-    const vets = await listAvailableVets();
+    const vets = await listAvailableVets(draft.method);
     const match = chooseMatchVet({
       vets: vets.map((vet) => ({ ...vet, rating: 0 })),
       department: draft.department.trim(),

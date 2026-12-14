@@ -1,6 +1,5 @@
 'use server';
 
-import { cache } from 'react';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import {
@@ -15,10 +14,8 @@ import {
   reviseCommunityPost,
 } from '@/domains/board/application/communityPosts';
 import { boardGateway } from '@/domains/board/composition';
-import type { ViewerName } from '@/domains/board/domain/feed';
+import { currentSession, currentViewer } from '@/domains/board/interface/currentViewer';
 import { parseConsultShare } from '@/domains/board/domain/share';
-import { loadProfile } from '@/domains/my/application/profilePets';
-import { memberGateway } from '@/domains/my/composition';
 import { uploadMedia } from '@/domains/media/application/uploadMedia';
 import { mediaRegistry } from '@/domains/media/composition';
 import { readApiSession } from '@/lib/apiSession';
@@ -28,20 +25,6 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function text(formData: FormData, key: string) {
   return String(formData.get(key) ?? '').trim();
 }
-
-const currentSession = cache(readApiSession);
-const currentViewer = cache(async (): Promise<ViewerName | null> => {
-  const session = await currentSession();
-  if (!session) return null;
-  const profile = await loadProfile(memberGateway, session);
-  if (!profile.ok || !profile.profile) {
-    return { accountId: session.accountId, nickname: '' };
-  }
-  return {
-    accountId: profile.profile.accountId || session.accountId,
-    nickname: profile.profile.nickname,
-  };
-});
 
 export async function loadCommunityPage(q?: string, page?: number) {
   if (page !== undefined && (!Number.isSafeInteger(page) || page < 0)) {

@@ -1,7 +1,6 @@
 'use client';
 
 import { useActionState, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
 import { signIn } from 'next-auth/react';
 import { useFormStatus } from 'react-dom';
@@ -12,7 +11,6 @@ import { consumeReturnPath } from '@/lib/returnToAction';
 const initialLoginState: LoginFormState = { fieldError: '', accepted: false };
 
 export function LoginForm() {
-  const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [state, formAction] = useActionState(loginFromForm, initialLoginState);
 
@@ -40,8 +38,8 @@ export function LoginForm() {
       };
     }
     const next = await consumeReturnPath(callbackUrl);
-    router.replace(next);
-    router.refresh();
+    // 클라이언트 이동은 로그인 전의 화면을 그대로 남긴다. 쿠키를 실은 전체 이동으로 상태를 다시 읽는다.
+    window.location.assign(next);
     return { fieldError: '', accepted: true };
   }
 

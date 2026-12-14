@@ -58,53 +58,67 @@ export function FindVets({ query }: { query: Query }) {
           수의사
         </SegmentLink>
       </SegmentedControl>
-      <Text weight="bold">수의사 찾기</Text>
-      <form action="/find/vets" className="flex gap-2">
-        <input
-          name="q"
-          defaultValue={keyword}
-          placeholder="지역·병원·수의사 명을 검색하세요."
-          aria-label="지역·병원·수의사 명을 검색하세요."
-          className="h-11 min-w-0 flex-1 rounded-xl border border-[#e6d8d2] bg-white px-3 text-sm text-[#4e3b3d] outline-none placeholder:text-[#8d7266]"
-        />
-        {Object.entries(state)
-          .filter(([key]) => key !== 'q')
-          .map(([key, value]) => (
-            <input key={key} type="hidden" name={key} value={value} />
-          ))}
-        <button
-          type="submit"
-          className="h-11 shrink-0 rounded-xl bg-[#4e3b3d] px-3 text-xs font-bold text-white"
-        >
-          검색
-        </button>
-      </form>
-      <div className="flex gap-2">
-        <QuerySelect
-          label="지역"
-          pathname="/find/vets"
-          name="region"
-          value={region}
-          options={findRegions}
-          query={state}
-        />
-        <QuerySelect
-          label="구·군"
-          pathname="/find/vets"
-          name="district"
-          value={district}
-          options={findDistricts}
-          query={{ ...state, district }}
-        />
-      </div>
+      <section className="flex flex-col gap-4 rounded-[22px] bg-white p-4 shadow-[0_2px_8px_-4px_rgba(78,59,61,0.18)]">
+        <form action="/find/vets" className="flex flex-col gap-1.5">
+          <span className="text-xs font-medium text-[#8d7266]">검색</span>
+          <div className="flex gap-2">
+            <input
+              name="q"
+              defaultValue={keyword}
+              placeholder="수의사 또는 병원 이름"
+              aria-label="수의사 또는 병원 이름"
+              className="h-11 min-w-0 flex-1 rounded-xl border-0 bg-[#faf6f2] px-3 text-[16px] text-[#4e3b3d] outline-none placeholder:text-[#8d7266]"
+            />
+            {Object.entries(state)
+              .filter(([key]) => key !== 'q')
+              .map(([key, value]) => (
+                <input key={key} type="hidden" name={key} value={value} />
+              ))}
+            <button
+              type="submit"
+              className="h-11 shrink-0 rounded-xl bg-[#4e3b3d] px-4 text-sm font-bold text-white"
+            >
+              검색
+            </button>
+          </div>
+        </form>
+        <div className="grid grid-cols-2 gap-2">
+          <QuerySelect
+            label="지역"
+            layout="field"
+            pathname="/find/vets"
+            name="region"
+            value={region}
+            options={findRegions}
+            query={state}
+          />
+          <QuerySelect
+            label="구·군"
+            layout="field"
+            pathname="/find/vets"
+            name="district"
+            value={district}
+            options={findDistricts}
+            query={{ ...state, district }}
+          />
+        </div>
+        {keyword || district !== '전체' ? (
+          <Link
+            href={withQuery('/find/vets', state, { q: '', district: '' })}
+            className="self-end text-xs font-medium text-[#77565e]"
+          >
+            조건 지우기
+          </Link>
+        ) : null}
+      </section>
       <Link
         href={withQuery('/find/vets', state, { map: mapOpen ? '' : '1' })}
-        className="text-sm font-bold text-[#4e3b3d]"
+        className="self-start text-sm font-medium text-[#4e3b3d]"
       >
-        {mapOpen ? '지도 접기' : '지도 펼치기'}
+        {mapOpen ? '지도 접기' : '지도 보기'}
       </Link>
       {mapOpen ? (
-        <div className="h-52">
+        <div className="h-64 shrink-0 overflow-hidden rounded-[22px] shadow-[0_2px_8px_-4px_rgba(78,59,61,0.18)]">
           <EmergencyMap
             lat={35.1145}
             lng={129.0403}
@@ -120,6 +134,7 @@ export function FindVets({ query }: { query: Query }) {
         </Text>
         <QuerySelect
           label="정렬"
+          layout="inline"
           pathname="/find/vets"
           name="sort"
           value={sort}

@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { rememberProfileImage } from '@/lib/serverSession';
 import { redirect } from 'next/navigation';
 import {
   loadAccount,
@@ -119,7 +120,10 @@ function petDraft(formData: FormData, name: string): PetDraft | null {
     neutered: neutered === '완료' || neutered === '진행',
     weight: Number.isFinite(weight) && weight > 0 ? Math.round(weight * 1000) / 1000 : null,
     birth: /^\d{4}-\d{2}-\d{2}$/.test(birth) ? birth : null,
-    profileMediaId: text(formData, 'profileMediaId') || null,
+    profileMediaId: formData.has('profileMediaId')
+      ? text(formData, 'profileMediaId') || null
+      : undefined,
+    requestKey: text(formData, 'requestKey') || undefined,
   };
 }
 
@@ -142,7 +146,7 @@ export async function savePet(formData: FormData) {
     ? await savePetChanges(petGateway, session, id, draft)
     : await registerPet(petGateway, session, draft);
   if (!saved.ok) {
-    redirect(`${back}?error=failed`);
+    return '반려동물을 저장하지 못했습니다. 입력을 확인하고 다시 시도해 주세요.';
   }
   revalidatePath('/my/pets');
   if (id) revalidatePath(`/my/pets/${id}`);
@@ -157,6 +161,9 @@ export async function saveProfile(input: unknown): Promise<ProfileSaveResult> {
     return { ok: false, message: '다시 로그인한 후 정보를 수정해 주세요.' };
   }
   const result = await saveProfileChanges(accountGateway, memberGateway, session, input);
+  if (result.profile?.profileImageUrl) {
+    rememberProfileImage(session.accountId, result.profile.profileImageUrl);
+  }
   if (result.account || result.profile) {
     revalidatePath('/my/profile');
     revalidatePath('/my/profile/edit');

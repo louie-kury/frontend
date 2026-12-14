@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type ReactNode } from 'react';
+import { useActionState, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { savePet } from '@/domains/my/interface/actions';
 import {
@@ -30,6 +30,20 @@ export function MyPetForm({
   breeds: PetBreedOption[];
 }) {
   const router = useRouter();
+  const registration = useRef<{ input: string; key: string } | null>(null);
+  const [saveError, submitPet, saving] = useActionState<string, FormData>(
+    async (_previous, data) => {
+      if (!pet) {
+        const input = JSON.stringify(Array.from(data.entries()));
+        if (registration.current?.input !== input) {
+          registration.current = { input, key: crypto.randomUUID() };
+        }
+        data.set('requestKey', registration.current.key);
+      }
+      return savePet(data);
+    },
+    '',
+  );
   const initialSpecies =
     speciesOptions.find((item) => item.id === pet?.speciesId) ??
     speciesOptions.find((item) => item.label === pet?.species || item.name === pet?.species);
@@ -106,7 +120,7 @@ export function MyPetForm({
           <button
             type="button"
             className="flex h-12 flex-1 items-center justify-center rounded-2xl border-0 bg-[#4e3b3d] text-[15px] leading-[22px] font-bold text-white disabled:bg-[#efe4dc] disabled:text-[#8d7266]"
-            disabled={uploading || (step === 1 ? !basicOk : step === 2 ? !ready : false)}
+            disabled={saving || uploading || (step === 1 ? !basicOk : step === 2 ? !ready : false)}
             onClick={() => (step < 2 ? showStep(step + 1) : setConfirm(true))}
           >
             {step < 2 ? '다음' : pet ? '수정' : '등록'}
@@ -114,7 +128,7 @@ export function MyPetForm({
         </div>
       }
     >
-      <form id="pet-form" action={savePet} className="flex flex-col gap-4">
+      <form id="pet-form" action={submitPet} className="flex flex-col gap-4">
         <div ref={topRef} className="flex flex-col gap-2">
           <div className="h-1 overflow-hidden rounded-full bg-[#e6d8d2]" aria-hidden="true">
             <div
@@ -130,7 +144,6 @@ export function MyPetForm({
         <div className={step === 0 ? 'flex flex-col gap-4' : 'hidden'}>
           <PetPhotoField
             preview={preview}
-            mediaId={mediaId}
             onUploading={setUploading}
             onChange={(next) => {
               setMediaId(next.mediaId);
@@ -158,6 +171,9 @@ export function MyPetForm({
             </span>
           </button>
         </div>
+        {mediaId !== (pet?.mediaId ?? '') ? (
+          <input type="hidden" name="profileMediaId" value={mediaId} />
+        ) : null}
         <input type="hidden" name="id" value={pet?.id ?? ''} />
         <input type="hidden" name="back" value={back} />
         <input type="hidden" name="speciesId" value={speciesId} />
@@ -221,15 +237,16 @@ export function MyPetForm({
             </div>
           </Section>
         </div>
-        {error ? (
+        {saveError || error ? (
           <Text size="caption" tone="danger" className="rounded-2xl bg-[#f8ece8] px-3.5 py-3">
-            {error === 'catalog'
-              ? '종과 품종 목록을 불러오지 못했습니다.'
-              : error === 'name'
-                ? '이름은 2~8글자, 한글·영문·숫자만 입력해 주세요.'
-                : error === 'failed'
-                  ? '반려동물을 저장하지 못했습니다.'
-                  : '필수 항목을 확인해 주세요.'}
+            {saveError ||
+              (error === 'catalog'
+                ? '종과 품종 목록을 불러오지 못했습니다.'
+                : error === 'name'
+                  ? '이름은 2~8글자, 한글·영문·숫자만 입력해 주세요.'
+                  : error === 'failed'
+                    ? '반려동물을 저장하지 못했습니다.'
+                    : '필수 항목을 확인해 주세요.')}
           </Text>
         ) : null}
         <button type="submit" className="hidden" />
@@ -315,6 +332,7 @@ export function MyPetForm({
         confirmLabel="확인"
         onCancel={() => setConfirm(false)}
         onConfirm={() => {
+          setConfirm(false);
           document.querySelector<HTMLButtonElement>('#pet-form button[type="submit"]')?.click();
         }}
       />

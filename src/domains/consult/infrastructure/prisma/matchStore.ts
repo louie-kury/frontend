@@ -51,7 +51,7 @@ function resultOf(row: MatchRow): ConsultMatchResult {
 
 async function ensureMatchCdc() {
   await Promise.race([
-    startMatchCdcPublisher(),
+    startMatchCdcPublisher().catch(() => undefined),
     new Promise((resolve) => setTimeout(resolve, 3000)),
   ]);
 }

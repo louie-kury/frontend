@@ -4,9 +4,19 @@ import { RETURN_TO_COOKIE, returnToCookieOptions } from '@/lib/returnTo';
 import { requestSessionId } from '@/lib/requestSession';
 import { deleteServerSession } from '@/lib/serverSession';
 
+function sameDevHost(origin: string) {
+  try {
+    const host = new URL(origin).hostname;
+    return host === 'localhost' || host === '127.0.0.1' || host === '192.168.10.168';
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(request: Request) {
+  const origin = request.headers.get('origin');
   const expectedOrigin = new URL(process.env.NEXTAUTH_URL ?? request.url).origin;
-  if (request.headers.get('origin') !== expectedOrigin) {
+  if (!origin || (origin !== expectedOrigin && !sameDevHost(origin))) {
     return new Response(null, { status: 403 });
   }
   await connection();

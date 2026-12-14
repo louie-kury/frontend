@@ -21,6 +21,7 @@ const commentSchema = createdCommentSchema.extend({
       memberUuid: z.string(),
       displayName: z.string().nullish(),
       nickname: z.string().nullish(),
+      profileMedia: z.object({ mediaId: z.uuid() }).nullish().catch(null),
       profileImageUrl: z.string().nullish(),
     })
     .nullish(),
@@ -43,14 +44,15 @@ function toComment(
   dto: z.infer<typeof commentSchema>,
   session: ApiSession | null,
 ): CommunityComment {
+  const author = dto.deleted ? null : dto.author;
+  const authorId = dto.deleted ? null : (dto.authorUuid ?? author?.memberUuid);
+  const mediaId = author?.profileMedia?.mediaId;
   return {
     id: dto.commentUuid,
     parentId: dto.parentCommentUuid,
-    authorName: dto.author?.displayName || dto.author?.nickname || '작성자',
-    authorPhoto: dto.author?.profileImageUrl ?? undefined,
-    mine: Boolean(
-      session?.accountId && session.accountId === (dto.authorUuid ?? dto.author?.memberUuid),
-    ),
+    authorName: author?.nickname?.trim() || author?.displayName?.trim() || '',
+    authorPhoto: mediaId ? `/api/media/${mediaId}` : author?.profileImageUrl || undefined,
+    mine: Boolean(authorId && authorId.toLowerCase() === session?.accountId.toLowerCase()),
     deleted: dto.deleted,
     body: dto.deleted ? '삭제된 댓글입니다.' : (dto.content ?? ''),
     at: formatPostedAt(dto.createdAt),

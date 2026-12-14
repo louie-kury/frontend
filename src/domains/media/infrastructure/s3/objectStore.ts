@@ -17,12 +17,13 @@ function required(name: string) {
 }
 
 function client() {
+  const sessionToken = process.env.AWS_SESSION_TOKEN?.trim();
   return new S3Client({
     region: required('AWS_REGION'),
     credentials: {
       accessKeyId: required('AWS_ACCESS_KEY_ID'),
       secretAccessKey: required('AWS_SECRET_ACCESS_KEY'),
-      sessionToken: required('AWS_SESSION_TOKEN'),
+      ...(sessionToken ? { sessionToken } : {}),
     },
   });
 }

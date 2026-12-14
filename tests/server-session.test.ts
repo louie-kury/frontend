@@ -32,10 +32,18 @@ function respond(status: number, body?: unknown) {
   }) as typeof fetch;
 }
 
+const runtimeEnv = process.env as Record<string, string | undefined>;
+
+function setNodeEnv(value: string | undefined) {
+  if (value === undefined) delete runtimeEnv.NODE_ENV;
+  else runtimeEnv.NODE_ENV = value;
+}
+
 beforeEach(() => {
   calls = [];
   process.env.NEXT_PUBLIC_API_URL = 'https://gateway.example.test/';
   process.env.GATEWAY_BFF_INTERNAL_KEY = 'bff-key';
+  setNodeEnv('test');
 });
 
 test('생성은 Gateway에 서버 키로 POST하고 Auth가 발급한 ID를 반환한다', async () => {
@@ -87,6 +95,24 @@ test('형식이 틀린 ID와 설정 누락은 호출하지 않는다', async () 
   assert.equal(calls.length, 0);
   delete process.env.GATEWAY_BFF_INTERNAL_KEY;
   await assert.rejects(readServerSession(sessionId), /AUTH_SESSION_CONFIGURATION_REQUIRED/);
+});
+
+test('개발 서버에 BFF 키가 없으면 이 프로세스에 세션을 보관한다', async () => {
+  const previous = runtimeEnv.NODE_ENV;
+  setNodeEnv('development');
+  delete process.env.GATEWAY_BFF_INTERNAL_KEY;
+  respond(500, { code: 500 });
+  try {
+    const id = await createServerSession(account);
+    assert.match(id, /^[A-Za-z0-9_-]{43}$/);
+    assert.equal(calls.length, 0);
+    assert.deepEqual(await readServerSession(id), stored);
+    await deleteServerSession(id);
+    assert.equal(await readServerSession(id), null);
+    assert.equal(calls.length, 0);
+  } finally {
+    setNodeEnv(previous);
+  }
 });
 
 test('삭제는 204를 성공으로 보고 그 외 상태는 실패로 던진다', async () => {

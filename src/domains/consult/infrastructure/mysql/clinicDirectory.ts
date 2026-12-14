@@ -18,7 +18,12 @@ export type ClinicVet = {
   longitude: number | null;
 };
 
-export async function listAvailableVets() {
+export async function listAvailableVets(method = '') {
+  const channel = method.trim().toLowerCase();
+  const video = channel === 'video' || channel === 'voice';
+  const chat = channel === 'chat';
+  const wantsVideo = video || (!video && !chat) ? 1 : 0;
+  const wantsChat = chat || (!video && !chat) ? 1 : 0;
   const connection = await mysql.createConnection({
     host: process.env.MYSQL_HOST || '192.168.10.137',
     port: Number(process.env.MYSQL_PORT || 3306),
@@ -35,8 +40,12 @@ export async function listAvailableVets() {
        FROM veterinarian v
        JOIN vet_hospital_affiliation a ON a.vet_id = v.id AND a.ended_at IS NULL
        JOIN hospital h ON h.id = a.hospital_id
+       JOIN vet_duty_session d ON d.vet_id = v.id AND d.ended_at IS NULL
+       JOIN hospital_runtime r ON r.hospital_id = h.id AND r.is_accepting_consult = 1
        WHERE v.status = 'ACTIVE' AND v.is_available = 1
+         AND ((? = 1 AND d.accept_video = 1) OR (? = 1 AND d.accept_chat = 1))
        ORDER BY v.id`,
+      [wantsVideo, wantsChat],
     );
     return (
       rows as Array<

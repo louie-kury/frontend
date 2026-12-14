@@ -21,6 +21,8 @@ export type OpenedUpload = {
   headers: Record<string, string>;
 };
 
+export type PublishedMedia = { ok: true; mediaId: string; key: string };
+
 export type MediaRegistryPort = {
   openUpload(input: {
     usage: MediaUsage;
@@ -34,4 +36,12 @@ export type MediaRegistryPort = {
     uploadId: string;
     accessToken: string;
   }): Promise<{ ok: true; mediaId: string } | { ok: false; pending: boolean; message: string }>;
+  uploadFile(input: {
+    usage: MediaUsage;
+    filename: string;
+    contentType: string;
+    body: Uint8Array;
+    accessToken: string;
+    idempotencyKey: string;
+  }): Promise<PublishedMedia | { ok: false; message: string }>;
 };
