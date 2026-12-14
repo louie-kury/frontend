@@ -32,11 +32,18 @@ function respond(status: number, body?: unknown) {
   }) as typeof fetch;
 }
 
+const runtimeEnv = process.env as Record<string, string | undefined>;
+
+function setNodeEnv(value: string | undefined) {
+  if (value === undefined) delete runtimeEnv.NODE_ENV;
+  else runtimeEnv.NODE_ENV = value;
+}
+
 beforeEach(() => {
   calls = [];
   process.env.NEXT_PUBLIC_API_URL = 'https://gateway.example.test/';
   process.env.GATEWAY_BFF_INTERNAL_KEY = 'bff-key';
-  process.env.NODE_ENV = 'test';
+  setNodeEnv('test');
 });
 
 test('생성은 Gateway에 서버 키로 POST하고 Auth가 발급한 ID를 반환한다', async () => {
@@ -91,8 +98,8 @@ test('형식이 틀린 ID와 설정 누락은 호출하지 않는다', async () 
 });
 
 test('개발 서버에 BFF 키가 없으면 이 프로세스에 세션을 보관한다', async () => {
-  const previous = process.env.NODE_ENV;
-  process.env.NODE_ENV = 'development';
+  const previous = runtimeEnv.NODE_ENV;
+  setNodeEnv('development');
   delete process.env.GATEWAY_BFF_INTERNAL_KEY;
   respond(500, { code: 500 });
   try {
@@ -104,8 +111,7 @@ test('개발 서버에 BFF 키가 없으면 이 프로세스에 세션을 보관
     assert.equal(await readServerSession(id), null);
     assert.equal(calls.length, 0);
   } finally {
-    if (previous === undefined) delete process.env.NODE_ENV;
-    else process.env.NODE_ENV = previous;
+    setNodeEnv(previous);
   }
 });
 
