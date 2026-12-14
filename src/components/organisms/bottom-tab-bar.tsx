@@ -7,10 +7,10 @@ import { tabs } from '@/components/home/home-data';
 
 const IDLE_MS = 4000;
 
-const tabHref: Record<(typeof tabs)[number]['id'], string | undefined> = {
+const tabHref: Record<(typeof tabs)[number]['id'], string> = {
   home: '/',
   consult: '/consult',
-  record: undefined,
+  find: '/find',
   community: '/community',
   my: '/my',
 };
@@ -23,9 +23,11 @@ export function BottomTabBar() {
       ? 'my'
       : pathname.startsWith('/community')
         ? 'community'
-        : pathname.startsWith('/notices') || pathname.startsWith('/find')
-          ? undefined
-          : 'home';
+        : pathname.startsWith('/find')
+          ? 'find'
+          : pathname.startsWith('/notices')
+            ? undefined
+            : 'home';
   const [minimized, setMinimized] = useState(false);
   const minimizedRef = useRef(false);
   const timer = useRef(0);

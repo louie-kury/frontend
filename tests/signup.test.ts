@@ -261,6 +261,119 @@ test('최종 가입 충돌을 오류 코드로 분기하고 입력을 보존한�
   }
 });
 
+test('아이디 중복 확인은 정규화한 아이디를 보내고 사용 가능 여부만 통과시킨다', async () => {
+  const state = { ...initialSignupState, step: 'loginId' as const, loginId: ' louie12 ' };
+  const checkLoginId = mock.fn(async (loginId: string) => {
+    assert.equal(loginId, 'louie12');
+    return { ok: true as const };
+  });
+  assert.equal(
+    (await submitSignup(signupPort({ checkLoginId }), state, posted(state))).step,
+    'password',
+  );
+  const taken = await submitSignup(
+    signupPort({
+      checkLoginId: async () => ({
+        ok: false,
+        message: '이미 사용 중인 아이디예요. 다른 아이디를 입력해 주세요.',
+      }),
+    }),
+    { ...state, loginId: 'louie12' },
+    posted({ ...state, loginId: 'louie12' }),
+  );
+  assert.equal(taken.step, 'loginId');
+  assert.equal(taken.fieldError, '이미 사용 중인 아이디예요. 다른 아이디를 입력해 주세요.');
+  assert.equal(checkLoginId.mock.callCount(), 1);
+});
+
+test('아이디 중복 확인 응답의 사용 가능 여부와 오류 메시지를 유지한다', async () => {
+  const request = mock.method(springFetch, 'post', async () => ({
+    success: true,
+    code: 200,
+    message: '',
+    data: { available: false },
+  }));
+  assert.deepEqual(await springSignupAdapter.checkLoginId(' louie12 '), {
+    ok: false,
+    message: '이미 사용 중인 아이디예요. 다른 아이디를 입력해 주세요.',
+  });
+  assert.deepEqual(request.mock.calls[0].arguments, [
+    matchApiUrl.auth.loginIdCheck,
+    { loginId: 'louie12' },
+  ]);
+  mock.restoreAll();
+  mock.method(springFetch, 'post', async () => ({
+    success: false,
+    code: 503,
+    errorCode: 'SERVICE_UNAVAILABLE',
+    message: '일시적으로 요청을 처리할 수 없습니다. 잠시 후 다시 시도해 주세요.',
+    data: null,
+  }));
+  assert.deepEqual(await springSignupAdapter.checkLoginId('louie12'), {
+    ok: false,
+    message: '일시적으로 요청을 처리할 수 없습니다. 잠시 후 다시 시도해 주세요.',
+  });
+});
+
+test('인증번호 발송 202와 중복 이메일 409를 사용자 메시지로 유지한다', async () => {
+  respond({ code: 202, data: null }, 202);
+  const sent = await createFetchClient('https://api.example.test').post('/email/code');
+  assert.equal(sent.success, true);
+  assert.equal(sent.data, null);
+  mock.restoreAll();
+  respond(
+    {
+      code: 409,
+      errorCode: 'EMAIL_ALREADY_EXISTS',
+      message: '이미 사용 중인 이메일입니다. 다른 이메일을 입력해 주세요.',
+    },
+    409,
+  );
+  const duplicate = await createFetchClient('https://api.example.test').post('/email/code');
+  assert.equal(duplicate.success, false);
+  assert.equal(duplicate.message, '이미 사용 중인 이메일입니다. 다른 이메일을 입력해 주세요.');
+  mock.restoreAll();
+  respond({ code: 200, data: { emailVerificationProof: 'verified-proof' } });
+  mock.method(springFetch, 'post', createFetchClient('https://api.example.test').post);
+  assert.deepEqual(await springSignupAdapter.verifyEmailCode('louie@example.test', '123456'), {
+    ok: true,
+    proof: 'verified-proof',
+  });
+});
+
+test('직접 입력한 도메인으로만 인증번호를 요청한다', async () => {
+  const state = {
+    ...initialSignupState,
+    step: 'email' as const,
+    emailLocal: 'louie',
+    emailDomain: '직접 입력',
+    emailDomainCustom: ' example.test ',
+  };
+  const requestEmailCode = mock.fn(async (email: string) => {
+    assert.equal(email, 'louie@example.test');
+    return { ok: true as const };
+  });
+  const sent = await submitSignup(
+    signupPort({ requestEmailCode }),
+    state,
+    posted(state, 'check-email'),
+  );
+  assert.equal(sent.emailLocked, true);
+  assert.equal(sent.emailDomain, '직접 입력');
+  assert.equal(sent.emailDomainCustom, ' example.test ');
+  assert.equal(requestEmailCode.mock.callCount(), 1);
+
+  const missingDomain = { ...state, emailDomain: '', emailDomainCustom: 'example.test' };
+  const skipped = await submitSignup(
+    signupPort({ requestEmailCode }),
+    missingDomain,
+    posted(missingDomain, 'check-email'),
+  );
+  assert.equal(skipped.fieldError, '이메일을 확인해 주세요.');
+  assert.equal(skipped.emailLocked, false);
+  assert.equal(requestEmailCode.mock.callCount(), 1);
+});
+
 test('알 수 없는 가입 오류는 단계 이동 없이 표시하고 성공 시 완료한다', async () => {
   const state = { ...initialSignupState, step: 'petName' as const };
   const result = await submitSignup(

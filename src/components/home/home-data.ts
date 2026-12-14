@@ -167,7 +167,7 @@ export const vets = [
 export const tabs = [
   { id: 'home', label: '홈', icon: '/home/icon-home.png', selected: true },
   { id: 'consult', label: '상담', icon: '/home/icon-chat.png', selected: false },
-  { id: 'record', label: '건강 기록', icon: '/home/icon-record.png', selected: false },
+  { id: 'find', label: '병원·수의사 찾기', icon: '/home/icon-record.png', selected: false },
   { id: 'community', label: '커뮤니티', icon: '/home/icon-brush.png', selected: false },
   { id: 'my', label: '내 반려동물', icon: '/home/icon-my.png', selected: false },
 ] as const;

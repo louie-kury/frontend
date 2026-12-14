@@ -11,16 +11,11 @@ import { BottomTabBar } from '@/components/organisms/bottom-tab-bar';
 import { HomeFeed } from '@/components/organisms/home-feed';
 import { PetCarousel } from '@/components/organisms/pet-carousel';
 
-export function HomeScreen({
-  pets,
-  petError = '',
-}: {
-  pets: PetTheme[] | null;
-  petError?: string;
-}) {
+export function HomeScreen({ pets }: { pets: PetTheme[] | null }) {
   const own = pets ?? [];
   const [activePet, setActivePet] = useState(own[0]?.id ?? 'choco');
-  const [heroOpen, setHeroOpen] = useState(true);
+  // 등록된 아이가 없으면 상단은 등록 안내만 두고, 아래 홈 기능은 바로 쓸 수 있게 연다.
+  const [heroOpen, setHeroOpen] = useState(own.length > 0);
   const feedRef = useRef<HTMLDivElement>(null);
 
   return (
@@ -31,7 +26,7 @@ export function HomeScreen({
     >
       <HomeColumn>
         {pets && own.length === 0 ? (
-          <EmptyRegisteredPets message={petError} />
+          <EmptyRegisteredPets />
         ) : (
           <PetCarousel
             items={pets ?? undefined}
@@ -63,29 +58,17 @@ export function HomeScreen({
   );
 }
 
-function EmptyRegisteredPets({ message }: { message: string }) {
+function EmptyRegisteredPets() {
   return (
     <section className="relative z-10 w-full overflow-hidden rounded-b-[28px] bg-[#bc9b96] shadow-[0_12px_28px_-10px_rgba(42,36,34,0.38)]">
       <div className="flex flex-col gap-4 px-6 pt-4 pb-6">
         <BrandHeader />
         <h1 className="text-[28px] leading-10 font-bold text-white">
-          {message ? (
-            <>
-              반려동물을
-              <br />
-              불러오지 못했어요
-            </>
-          ) : (
-            <>
-              등록된 반려동물이
-              <br />
-              없습니다.
-            </>
-          )}
+          등록된 반려동물이
+          <br />
+          없습니다.
         </h1>
-        <p className="text-sm leading-[1.45] text-white">
-          {message || '반려동물을 등록해 주세요.'}
-        </p>
+        <p className="text-sm leading-[1.45] text-white">반려동물을 등록해 주세요.</p>
         <Link
           href="/my/pets/new"
           className="flex h-11 w-fit items-center rounded-xl bg-white/25 px-4 text-sm font-bold text-white"

@@ -27,7 +27,7 @@ async function HomeLoader() {
   return (
     <DesktopStage>
       <ReplacedSessionOnce replaced={Boolean(loaded?.replaced)} />
-      <HomeScreen pets={pets} petError={loaded && !loaded.ok ? loaded.message : ''} />
+      <HomeScreen pets={pets} />
     </DesktopStage>
   );
 }
