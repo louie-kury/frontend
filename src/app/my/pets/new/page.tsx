@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { MyGate } from '@/components/molecules/my-gate';
 import { MyPetForm } from '@/components/organisms/my-pet-form';
+import { NewPetSkeleton } from '@/components/organisms/new-pet-skeleton';
 import { loadPetOptions } from '@/domains/my/interface/actions';
 
 export default function NewPetPage({
@@ -9,7 +10,7 @@ export default function NewPetPage({
   searchParams: Promise<{ error?: string }>;
 }) {
   return (
-    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+    <Suspense fallback={<NewPetSkeleton />}>
       <NewPetLoader searchParams={searchParams} />
     </Suspense>
   );

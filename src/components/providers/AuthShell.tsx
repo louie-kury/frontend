@@ -1,8 +1,10 @@
+import { Suspense } from 'react';
 import { unstable_rethrow } from 'next/navigation';
 import { connection } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { AuthProvider, type AuthViewer } from '@/components/providers/AuthProvider';
 import { NotificationProvider } from '@/components/providers/NotificationProvider';
+import { ProfilePhotoSync } from '@/components/providers/profile-photo-sync';
 import { springMemberAdapter } from '@/domains/my/infrastructure/spring/memberAdapter';
 import { authOptions } from '@/lib/authOptions';
 import { readRequestSession } from '@/lib/requestSession';
@@ -16,9 +18,21 @@ export default async function AuthShell({ children }: { children: React.ReactNod
       hasApiSession={session.hasApiSession}
       user={session.user}
     >
-      <NotificationProvider>{children}</NotificationProvider>
+      <NotificationProvider>
+        {session.accountId ? (
+          <Suspense fallback={null}>
+            <DeferredProfilePhoto accountId={session.accountId} />
+          </Suspense>
+        ) : null}
+        {children}
+      </NotificationProvider>
     </AuthProvider>
   );
+}
+
+async function DeferredProfilePhoto({ accountId }: { accountId: string }) {
+  const url = await currentProfilePhoto(accountId);
+  return <ProfilePhotoSync url={url} />;
 }
 
 async function currentProfilePhoto(accountId: string) {
@@ -35,21 +49,21 @@ async function currentProfilePhoto(accountId: string) {
   }
 }
 
-async function viewerFrom(account: {
+function viewerFrom(account: {
   id: string;
   name?: string | null;
   email?: string | null;
   profileImageUrl?: string | null;
-}): Promise<AuthViewer> {
+}): AuthViewer {
   return {
     name: account.name || account.email || '회원',
     email: account.email ?? '',
-    profileImageUrl: (await currentProfilePhoto(account.id)) || account.profileImageUrl || '',
+    profileImageUrl: account.profileImageUrl || '',
   };
 }
 
 async function shellSession() {
-  const empty = { sessionKey: null, hasApiSession: false, user: null };
+  const empty = { sessionKey: null, hasApiSession: false, user: null, accountId: '' };
   if (!process.env.NEXTAUTH_SECRET && !process.env.AUTH_SECRET) {
     return empty;
   }
@@ -59,7 +73,8 @@ async function shellSession() {
       return {
         sessionKey: `${session.user.id}:${session.expires}`,
         hasApiSession: true,
-        user: await viewerFrom(session.user),
+        accountId: session.user.id,
+        user: viewerFrom(session.user),
       };
     }
     const stored = await readRequestSession();
@@ -67,7 +82,8 @@ async function shellSession() {
     return {
       sessionKey: `${stored.user.id}:${stored.expiresAt}`,
       hasApiSession: true,
-      user: await viewerFrom(stored.user),
+      accountId: stored.user.id,
+      user: viewerFrom(stored.user),
     };
   } catch (error) {
     unstable_rethrow(error);
