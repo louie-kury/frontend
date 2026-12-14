@@ -2,7 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
-import type { CommentSort } from '@/domains/board/domain/comments';
+import { withMyCommentProfile, type CommentSort } from '@/domains/board/domain/comments';
+import { currentSession, currentViewer } from '@/domains/board/interface/currentViewer';
 import {
   getCommentPage,
   getPostCommentCount,
@@ -34,12 +35,16 @@ export async function loadCommunityComments(
   if (!pageInput.safeParse({ postId, parentId, page, sort }).success) {
     return { ok: false as const, message: '댓글 요청을 확인해 주세요.' };
   }
-  const session = await readApiSession();
+  const session = await currentSession();
   const [result, commentCount] = await Promise.all([
     getCommentPage(postId, parentId, page, sort, session),
     includeCount ? getPostCommentCount(postId, session) : undefined,
   ]);
-  return { ...result, commentCount };
+  if (!result.ok || !result.items.comments.some((comment) => comment.mine)) {
+    return { ...result, commentCount };
+  }
+  const viewer = await currentViewer();
+  return { ...result, items: withMyCommentProfile(result.items, viewer), commentCount };
 }
 
 export async function saveCommunityComment(
