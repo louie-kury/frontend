@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/ui/app-link';
 import type { SignupFormState } from '@/domains/signup/domain/state';
 import { signupPrimaryClass } from '@/components/atoms/signup-text-input';
 import { SignupSubmitButton } from '@/components/atoms/signup-submit-button';
@@ -39,6 +39,12 @@ export function SignupStepActions({ state }: { state: SignupFormState }) {
           나중에 등록
         </SignupSubmitButton>
       ) : null}
+      <Link
+        href="/login"
+        className="flex h-11 w-full items-center justify-center text-[15px] font-bold text-[#8d7266]"
+      >
+        가입 취소
+      </Link>
     </div>
   );
 }

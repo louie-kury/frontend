@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import { FindVetReview } from '@/components/organisms/find-vet-review';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
 export default function VetReviewPage({
   params,
@@ -7,7 +8,7 @@ export default function VetReviewPage({
   params: Promise<{ id: string; reviewId: string }>;
 }) {
   return (
-    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+    <Suspense fallback={<RouteSkeleton />}>
       <Loader params={params} />
     </Suspense>
   );

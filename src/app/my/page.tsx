@@ -6,10 +6,11 @@ import { LogoutButton } from '@/components/organisms/logout-button';
 import { MyHome } from '@/components/organisms/my-home';
 import { loadMyPetsPage, loadMyProfilePage } from '@/domains/my/interface/actions';
 import { readCurrentUser } from '@/lib/currentUser';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
 export default function MyPage() {
   return (
-    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+    <Suspense fallback={<RouteSkeleton />}>
       <Loader />
     </Suspense>
   );

@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/ui/app-link';
 import { myProfile } from '@/domains/my/domain/catalog';
 import type { AccountSnapshot, ProfileSnapshot } from '@/domains/my/application/port';
 import { myCardClass, myPrimaryClass } from '@/components/atoms/my-field';

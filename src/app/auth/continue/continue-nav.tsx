@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 import { consumeReturnPath } from '@/lib/returnToAction';
 
 export function ContinueNav() {
@@ -21,5 +22,5 @@ export function ContinueNav() {
     };
   }, [router]);
 
-  return <div className="h-full bg-[#faf6f2]" />;
+  return <RouteSkeleton />;
 }

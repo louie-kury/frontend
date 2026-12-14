@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { MyGate } from '@/components/molecules/my-gate';
 import { MyInquiryForm } from '@/components/organisms/my-inquiry-form';
 import { inquiries } from '@/domains/my/domain/catalog';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
 export default function EditInquiryPage({
   params,
@@ -12,7 +13,7 @@ export default function EditInquiryPage({
   searchParams: Promise<{ error?: string }>;
 }) {
   return (
-    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+    <Suspense fallback={<RouteSkeleton />}>
       <EditInquiryLoader params={params} searchParams={searchParams} />
     </Suspense>
   );

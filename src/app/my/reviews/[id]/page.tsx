@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { MyGate } from '@/components/molecules/my-gate';
 import { MyReviewDetail } from '@/components/organisms/my-review-detail';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
 export default function ReviewDetailPage({
   searchParams,
@@ -8,7 +9,7 @@ export default function ReviewDetailPage({
   searchParams: Promise<{ edited?: string }>;
 }) {
   return (
-    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+    <Suspense fallback={<RouteSkeleton />}>
       <ReviewDetailLoader searchParams={searchParams} />
     </Suspense>
   );

@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { MyGate } from '@/components/molecules/my-gate';
 import { MyPointCharge } from '@/components/organisms/my-point-charge';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
 export default function ChargePage({
   searchParams,
@@ -8,7 +9,7 @@ export default function ChargePage({
   searchParams: Promise<{ error?: string }>;
 }) {
   return (
-    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+    <Suspense fallback={<RouteSkeleton />}>
       <ChargeLoader searchParams={searchParams} />
     </Suspense>
   );

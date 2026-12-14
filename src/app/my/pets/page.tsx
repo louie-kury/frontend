@@ -3,6 +3,7 @@ import { ReplacedSessionOnce } from '@/components/auth/replaced-session';
 import { MyGate } from '@/components/molecules/my-gate';
 import { MyPetList } from '@/components/organisms/my-pet-list';
 import { loadMyPetsPage } from '@/domains/my/interface/actions';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
 export default function MyPetsPage({
   searchParams,
@@ -10,7 +11,7 @@ export default function MyPetsPage({
   searchParams: Promise<{ notice?: string }>;
 }) {
   return (
-    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+    <Suspense fallback={<RouteSkeleton />}>
       <PetsLoader searchParams={searchParams} />
     </Suspense>
   );

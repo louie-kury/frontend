@@ -1,10 +1,11 @@
 import { Suspense } from 'react';
 import { DesktopStage } from '@/components/templates/desktop-stage';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
 export default function NoticesLayout({ children }: { children: React.ReactNode }) {
   return (
     <DesktopStage>
-      <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>{children}</Suspense>
+      <Suspense fallback={<RouteSkeleton />}>{children}</Suspense>
     </DesktopStage>
   );
 }

@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { ReplacedSessionOnce } from '@/components/auth/replaced-session';
 import { registeredPetThemes } from '@/components/home/registered-pet';
 import { DesktopStage } from '@/components/templates/desktop-stage';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 import { HomeScreen } from '@/components/templates/home-screen';
 import { loadMyPetsPage } from '@/domains/my/interface/actions';
 import { readApiSession } from '@/lib/apiSession';
@@ -11,7 +12,7 @@ export default function Home() {
     <Suspense
       fallback={
         <DesktopStage>
-          <div className="h-full bg-[#faf6f2]" />
+          <RouteSkeleton />
         </DesktopStage>
       }
     >

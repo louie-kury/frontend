@@ -1,9 +1,10 @@
 import { Suspense } from 'react';
 import { FindHospitalDetail } from '@/components/organisms/find-hospital-detail';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
 export default function HospitalPage({ params }: { params: Promise<{ id: string }> }) {
   return (
-    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+    <Suspense fallback={<RouteSkeleton />}>
       <Loader params={params} />
     </Suspense>
   );

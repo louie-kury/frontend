@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { MyGate } from '@/components/molecules/my-gate';
 import { MyProfileView } from '@/components/organisms/my-profile-view';
 import { loadMyAccountPage, loadMyProfilePage } from '@/domains/my/interface/actions';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
 export default function ProfilePage({
   searchParams,
@@ -9,7 +10,7 @@ export default function ProfilePage({
   searchParams: Promise<{ notice?: string }>;
 }) {
   return (
-    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+    <Suspense fallback={<RouteSkeleton />}>
       <ProfileLoader searchParams={searchParams} />
     </Suspense>
   );

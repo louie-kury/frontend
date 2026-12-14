@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/ui/app-link';
 import { reviewBody } from '@/domains/my/domain/catalog';
 import { MyScreen } from '@/components/templates/my-screen';
 import { myPrimaryClass } from '@/components/atoms/my-field';

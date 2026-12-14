@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { MyGate } from '@/components/molecules/my-gate';
 import { MyPoints } from '@/components/organisms/my-points';
 import { firstQuery } from '@/lib/query';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
 export default function PointsPage({
   searchParams,
@@ -9,7 +10,7 @@ export default function PointsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   return (
-    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+    <Suspense fallback={<RouteSkeleton />}>
       <Loader searchParams={searchParams} />
     </Suspense>
   );

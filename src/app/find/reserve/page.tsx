@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import { VisitReserve } from '@/components/organisms/visit-reserve';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
 export default function ReservePage({
   searchParams,
@@ -7,7 +8,7 @@ export default function ReservePage({
   searchParams: Promise<{ hospital?: string; vet?: string; error?: string }>;
 }) {
   return (
-    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+    <Suspense fallback={<RouteSkeleton />}>
       <Loader searchParams={searchParams} />
     </Suspense>
   );

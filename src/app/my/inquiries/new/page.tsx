@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { MyGate } from '@/components/molecules/my-gate';
 import { MyInquiryForm } from '@/components/organisms/my-inquiry-form';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
 export default function NewInquiryPage({
   searchParams,
@@ -8,7 +9,7 @@ export default function NewInquiryPage({
   searchParams: Promise<{ error?: string }>;
 }) {
   return (
-    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+    <Suspense fallback={<RouteSkeleton />}>
       <NewInquiryLoader searchParams={searchParams} />
     </Suspense>
   );

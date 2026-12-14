@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { MyGate } from '@/components/molecules/my-gate';
 import { MyRefund } from '@/components/organisms/my-refund';
+import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
 export default function RefundPage({
   searchParams,
@@ -8,7 +9,7 @@ export default function RefundPage({
   searchParams: Promise<{ error?: string }>;
 }) {
   return (
-    <Suspense fallback={<div className="h-full bg-[#faf6f2]" />}>
+    <Suspense fallback={<RouteSkeleton />}>
       <RefundLoader searchParams={searchParams} />
     </Suspense>
   );

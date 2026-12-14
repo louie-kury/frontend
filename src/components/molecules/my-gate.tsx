@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/app-link';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { MyScreen } from '@/components/templates/my-screen';
 import { myPrimaryClass } from '@/components/atoms/my-field';

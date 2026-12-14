@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/app-link';
 import { Bell } from 'lucide-react';
 import { leaveSignedInSession } from '@/components/auth/leave-session';
 import { IconImage } from '@/components/atoms/icon-image';

@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/ui/app-link';
 import { reservations } from '@/domains/my/domain/catalog';
 import { ConfirmLink } from '@/components/molecules/confirm-link';
 import { MyFact } from '@/components/molecules/my-fact';

@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/ui/app-link';
 import { rematchConsult, stopConsultMatch } from '@/domains/consult/interface/actions';
 import { ConsultIcon } from '@/components/atoms/consult-icon';
 import { ConsultProgressButton } from '@/components/atoms/consult-progress-button';
