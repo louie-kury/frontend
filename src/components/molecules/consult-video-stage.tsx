@@ -22,7 +22,7 @@ import {
   VideoOff,
 } from 'lucide-react';
 import { ConsultElapsed } from '@/components/molecules/consult-elapsed';
-import { useConsultCall } from '@/components/molecules/consult-call';
+import { useConsultCall, useRemoteAudio } from '@/components/molecules/consult-call';
 import { matchedVet } from '@/domains/consult/domain/catalog';
 
 const PIP_WIDTH = 96;
@@ -56,7 +56,8 @@ export function ConsultVideoStage({
   const stageRef = useRef<HTMLDivElement>(null);
   const localVideo = useRef<HTMLVideoElement>(null);
   const remoteVideo = useRef<HTMLVideoElement>(null);
-  const call = useConsultCall(roomId, 'caregiver', Boolean(roomId));
+  const call = useConsultCall(roomId, 'caregiver', roomId ? 'video' : '');
+  const remoteAudio = useRemoteAudio(call.remoteStream);
   const stream = useRef<MediaStream | null>(null);
   const bindLocalVideo = useCallback((element: HTMLVideoElement | null) => {
     localVideo.current = element;
@@ -94,11 +95,8 @@ export function ConsultVideoStage({
     const media = call.remoteStream;
     if (!element || !media || element.srcObject === media) return;
     element.srcObject = media;
-    element.muted = false;
-    void element.play().catch(() => {
-      element.muted = true;
-      void element.play().catch(() => undefined);
-    });
+    element.muted = true;
+    void element.play().catch(() => undefined);
   }, [call.remoteStream]);
 
   useEffect(() => {
@@ -269,9 +267,11 @@ export function ConsultVideoStage({
       }
     >
       <Image src={matchedVet.photo} alt="" fill className="object-cover" sizes="412px" />
+      <audio ref={remoteAudio} autoPlay />
       <video
         ref={remoteVideo}
         autoPlay
+        muted
         playsInline
         aria-label={`${vetName} 카메라`}
         className={`absolute inset-0 h-full w-full object-cover ${remoteReady ? '' : 'hidden'}`}

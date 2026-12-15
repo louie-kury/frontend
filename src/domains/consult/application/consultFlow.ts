@@ -5,6 +5,7 @@ import {
   readConsultVet,
   sendConsultChatLine,
 } from '@/domains/consult/application/consultChat';
+import { writeCallSignal } from '@/domains/consult/infrastructure/mongo/consultSignal';
 import {
   cancelConsultMatch,
   prepareConsultReview,
@@ -533,6 +534,8 @@ export async function submitConsultSession(
       return state;
     }
     const saved = { ...next, method, panel: '' as const, overlay: '' as const };
+    const roomId = readConsultText(formData, 'roomId');
+    if (roomId) await writeCallSignal(roomId, 'caregiver', { kind: 'method', method });
     await writeConsultDraft(saved);
     return saved;
   }
