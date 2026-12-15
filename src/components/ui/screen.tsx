@@ -2,7 +2,9 @@ import type { ComponentProps } from 'react';
 import { joinClass } from '@/components/ui/cn';
 
 export function ScreenForm({ className = '', ...props }: ComponentProps<'form'>) {
-  return <form className={joinClass('flex min-h-full flex-col', className)} {...props} />;
+  return (
+    <form className={joinClass('relative flex h-full min-h-0 flex-col', className)} {...props} />
+  );
 }
 
 export function ScreenFrame({ className = '', ...props }: ComponentProps<'div'>) {

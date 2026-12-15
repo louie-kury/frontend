@@ -16,7 +16,7 @@ import { ConsultPrepFields } from '@/components/molecules/consult-prep-fields';
 import { ConsultPrepHeader } from '@/components/molecules/consult-prep-header';
 import { ConsultUrgencySwitch } from '@/components/molecules/consult-urgency-switch';
 import { PetCarousel } from '@/components/organisms/pet-carousel';
-import { ScreenColumn, ScreenForm } from '@/components/ui/screen';
+import { ScreenColumn, ScreenForm, ScreenScroll } from '@/components/ui/screen';
 import { Text } from '@/components/ui/type';
 import {
   nearestEmergencyCenter,
@@ -111,7 +111,7 @@ export function ConsultPrepForm({
   }
 
   return (
-    <ScreenForm action={formAction} noValidate className="relative">
+    <ScreenForm action={formAction} noValidate>
       <ConsultPendingProvider
         value={{ isPending: isPending || locating || sharing, pendingIntent: null }}
       >
@@ -121,68 +121,72 @@ export function ConsultPrepForm({
             onDark={pet?.background === 'bg-[#674b6b]'}
             addressLine={state.addressLine}
           />
-          {hasPet ? (
-            <PetCarousel
-              items={themes}
-              mode="consult"
-              expandLabel="펼치기"
-              collapseLabel="접기"
-              activeId={pet.id}
-              collapsed={!profileOpen}
-              onActiveChange={(id) => {
-                if (id !== state.petId) {
-                  submitIntent(`set-pet:${id}`);
-                }
-              }}
-              onCollapse={() => setProfileOpen(false)}
-              onExpand={() => setProfileOpen(true)}
-              onVerticalScroll={() => {}}
-            />
-          ) : (
-            <PetRegisterGuide signedOut={signedOut} />
-          )}
-          {hasPet && pet ? (
-            <>
-              <ConsultUrgencySwitch
-                urgency={emergency ? 'emergency' : state.urgency}
-                emergencyBusy={locating || isPending}
-                onNormal={() => setMapOpen(false)}
-                onEmergency={() => locate('locate')}
+          <ScreenScroll>
+            {hasPet ? (
+              <PetCarousel
+                items={themes}
+                mode="consult"
+                expandLabel="펼치기"
+                collapseLabel="접기"
+                activeId={pet.id}
+                collapsed={!profileOpen}
+                onActiveChange={(id) => {
+                  if (id !== state.petId) {
+                    submitIntent(`set-pet:${id}`);
+                  }
+                }}
+                onCollapse={() => setProfileOpen(false)}
+                onExpand={() => setProfileOpen(true)}
+                onVerticalScroll={() => {}}
               />
-              {emergency ? (
-                <ConsultEmergencyPanel
-                  center={center}
-                  userPoint={userPoint}
-                  locationState={locating ? 'searching' : state.locationStatus}
-                  distanceLabel={state.distanceLabel}
-                  shareState={sharing ? 'sending' : state.shareStatus}
-                  onOpenMap={() => setMapOpen(true)}
-                  onLocate={() => locate('locate')}
+            ) : (
+              <PetRegisterGuide signedOut={signedOut} />
+            )}
+            {hasPet && pet ? (
+              <>
+                <ConsultUrgencySwitch
+                  urgency={emergency ? 'emergency' : state.urgency}
+                  emergencyBusy={locating || isPending}
+                  onNormal={() => setMapOpen(false)}
+                  onEmergency={() => locate('locate')}
                 />
-              ) : (
-                <ConsultPrepFields
-                  department={state.department}
-                  criteria={state.criteria}
-                  symptoms={state.symptoms}
-                  fieldError={state.fieldError}
-                  onDepartment={(value) => submitIntent(`set-department:${value}`)}
-                  onCriteria={(value) => submitIntent(`set-criteria:${value}`)}
-                  onSymptom={(value) => submitIntent(`set-symptoms:${value}`)}
-                />
-              )}
-              {emergency ? (
-                <ConsultEmergencyActions
-                  background={pet.background}
-                  centerName={center.name}
-                  phone={center.phone}
-                  shareState={sharing ? 'sending' : state.shareStatus}
-                  busy={isPending || locating}
-                  onShare={shareLocation}
-                />
-              ) : (
-                <ConsultMethodPicker ready={ready} />
-              )}
-            </>
+                {emergency ? (
+                  <ConsultEmergencyPanel
+                    center={center}
+                    userPoint={userPoint}
+                    locationState={locating ? 'searching' : state.locationStatus}
+                    distanceLabel={state.distanceLabel}
+                    shareState={sharing ? 'sending' : state.shareStatus}
+                    onOpenMap={() => setMapOpen(true)}
+                    onLocate={() => locate('locate')}
+                  />
+                ) : (
+                  <ConsultPrepFields
+                    department={state.department}
+                    criteria={state.criteria}
+                    symptoms={state.symptoms}
+                    fieldError={state.fieldError}
+                    onDepartment={(value) => submitIntent(`set-department:${value}`)}
+                    onCriteria={(value) => submitIntent(`set-criteria:${value}`)}
+                    onSymptom={(value) => submitIntent(`set-symptoms:${value}`)}
+                  />
+                )}
+              </>
+            ) : null}
+          </ScreenScroll>
+          {hasPet && pet ? (
+            emergency ? (
+              <ConsultEmergencyActions
+                background={pet.background}
+                centerName={center.name}
+                phone={center.phone}
+                shareState={sharing ? 'sending' : state.shareStatus}
+                busy={isPending || locating}
+                onShare={shareLocation}
+              />
+            ) : (
+              <ConsultMethodPicker ready={ready} />
+            )
           ) : null}
         </ScreenColumn>
         {notice ? (
