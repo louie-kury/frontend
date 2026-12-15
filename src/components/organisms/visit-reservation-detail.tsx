@@ -11,7 +11,7 @@ export function VisitReservationDetail({ id, cancelled }: { id: string; cancelle
   const item = reservations.find((reservation) => reservation.id === id);
   if (!item) {
     return (
-      <MyScreen title="내원 예약 상세 내역">
+      <MyScreen title="내원 예약 상세 내역" lead="이 번호의 예약을 찾지 못했습니다.">
         <Text>예약을 찾을 수 없습니다.</Text>
       </MyScreen>
     );
@@ -20,6 +20,7 @@ export function VisitReservationDetail({ id, cancelled }: { id: string; cancelle
   return (
     <MyScreen
       title="내원 예약 상세 내역"
+      lead="일정과 병원을 확인한 뒤 변경하거나 취소합니다."
       backHref="/my/reservations"
       footer={
         closed ? (

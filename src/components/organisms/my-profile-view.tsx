@@ -21,7 +21,7 @@ export function MyProfileView({
 }) {
   if (!profile && !account) {
     return (
-      <MyScreen title="내 정보">
+      <MyScreen title="내 정보" lead="계정에 연결된 프로필이 없습니다.">
         <Text tone="muted">{error || '등록된 프로필이 없습니다.'}</Text>
         {accountError ? <Text tone="danger">{accountError}</Text> : null}
       </MyScreen>
@@ -30,10 +30,11 @@ export function MyProfileView({
   return (
     <MyScreen
       title="내 정보"
+      lead="이름과 연락처는 계정 정보이고, 닉네임은 다른 사람에게 보입니다."
       notice={notice === 'saved' ? '변경한 정보를 저장했습니다.' : undefined}
     >
       {profile ? (
-        <div className="flex flex-col items-center gap-2 py-2">
+        <div className="flex flex-col items-center gap-2 rounded-[22px] border border-[#eadfd9] bg-white px-5 py-6">
           <MyAvatar name={profile.nickname} size={96} imageUrl={profile.profileImageUrl} />
           <Text weight="bold" className="text-lg leading-7">
             {profile.nickname}

@@ -23,6 +23,7 @@ export function MyInquiryDetail({ inquiry, notice }: { inquiry: Inquiry; notice?
   return (
     <MyScreen
       title="문의 상세"
+      lead="답변이 달리면 이어서 묻거나 문의를 끝낼 수 있습니다."
       backHref="/my/inquiries"
       notice={notice === 'saved' ? '문의를 수정했습니다.' : undefined}
     >

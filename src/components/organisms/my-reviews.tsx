@@ -25,7 +25,11 @@ export function MyReviews({ notice, initialTab }: { notice?: string; initialTab?
   const [sort, setSort] = useState('최신 순');
   const action = tab === 'ready' ? '리뷰 쓰기' : tab === 'draft' ? '이어서 쓰기' : '리뷰보기';
   return (
-    <MyScreen title="리뷰 관리" notice={notice === 'review' ? '리뷰를 등록했습니다.' : undefined}>
+    <MyScreen
+      title="리뷰 관리"
+      lead="상담이 끝난 뒤 리뷰를 쓰거나, 이미 남긴 리뷰를 봅니다."
+      notice={notice === 'review' ? '리뷰를 등록했습니다.' : undefined}
+    >
       <SegmentedControl label="리뷰 상태" columns={3}>
         <MySegmentButton pressed={tab === 'ready'} onClick={() => setTab('ready')}>
           작성가능

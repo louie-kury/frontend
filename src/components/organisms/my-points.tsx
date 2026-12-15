@@ -16,7 +16,16 @@ const notices: Record<string, string> = {
 export function MyPoints({ notice, tab }: { notice?: string; tab: 'buy' | 'use' }) {
   const query = { notice, tab };
   return (
-    <MyScreen title="포인트" notice={notice ? notices[notice] : undefined}>
+    <MyScreen
+      title="포인트"
+      lead="상담에 쓰는 잔액입니다. 충전한 금액만 환불할 수 있습니다."
+      notice={notice ? notices[notice] : undefined}
+      footer={
+        <Link href="/my/points/charge" className={myPrimaryClass}>
+          포인트 추가 구매
+        </Link>
+      }
+    >
       <section className="rounded-[24px] bg-[#77565e] px-5 py-5 text-white">
         <Text as="p" size="caption" tone="whiteMuted">
           보유 포인트
@@ -71,14 +80,8 @@ export function MyPoints({ notice, tab }: { notice?: string; tab: 'buy' | 'use' 
               <Text size="caption">
                 상담방식: {item.method} ({item.duration})
               </Text>
-              <Link href="/my/points/refund" className="text-xs font-bold text-[#4e3b3d]">
-                환불하기
-              </Link>
             </Section>
           ))}
-      <Link href="/my/points/charge" className={myPrimaryClass}>
-        포인트 추가 구매
-      </Link>
     </MyScreen>
   );
 }

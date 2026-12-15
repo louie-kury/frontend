@@ -84,6 +84,7 @@ export function toBoardPost(view: CommunityPostView): BoardPost {
     id: view.id,
     authorId: view.authorId,
     authorName: view.authorName,
+    authorMemberUuid: view.authorMemberUuid,
     mine: view.mine,
     category: view.category,
     title: view.title,

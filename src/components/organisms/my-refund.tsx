@@ -18,6 +18,7 @@ export function MyRefund({ error }: { error?: string }) {
   return (
     <MyScreen
       title="포인트 환불 신청"
+      lead="충전한 포인트만 신청할 수 있습니다."
       footer={
         <button
           type="button"

@@ -1,5 +1,12 @@
 import { matchApiUrl } from '@/config/apiuri';
-import type { PetCatalog, PetDraft, PetPort } from '@/domains/my/application/port';
+import type {
+  PetCatalog,
+  PetDraft,
+  PetPort,
+  PetVaccination,
+  PetVaccinationDraft,
+  VaccineNameOption,
+} from '@/domains/my/application/port';
 import {
   speciesLabel,
   type MyPet,
@@ -196,6 +203,116 @@ async function deletePets(session: ApiSession, petIds: string[]) {
   return { ok: true as const };
 }
 
+function dateText(value: unknown) {
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)) return value.slice(0, 10);
+  if (Array.isArray(value) && value.length >= 3) {
+    const [year, month, day] = value;
+    if ([year, month, day].every((part) => Number.isInteger(part))) {
+      return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+  }
+  return '';
+}
+
+type VaccineDto = { vaccineNameId?: string; name?: string };
+type VaccinationItemDto = {
+  vaccinationId?: string;
+  vaccineName?: VaccineDto | null;
+  vaccinatedOn?: unknown;
+  nextVaccinationOn?: unknown;
+};
+
+function mapVaccination(dto: VaccinationItemDto): PetVaccination | null {
+  const vaccinatedOn = dateText(dto.vaccinatedOn);
+  if (!dto.vaccinationId || !vaccinatedOn) return null;
+  return {
+    id: dto.vaccinationId,
+    vaccineNameId: dto.vaccineName?.vaccineNameId ?? '',
+    vaccineName: dto.vaccineName?.name ?? '',
+    vaccinatedOn,
+    nextVaccinationOn: dateText(dto.nextVaccinationOn),
+    hospitalName: '',
+    memo: '',
+  };
+}
+
+type VaccinationDetailDto = VaccinationItemDto & {
+  hospitalName?: string | null;
+  memo?: string | null;
+};
+
+async function listVaccineNames(session: ApiSession) {
+  const response = await springFetch.get<VaccineDto[]>(matchApiUrl.pet.vaccineNames, {
+    ...bearer(session.token),
+    cache: 'no-store',
+  });
+  if (!response.success) {
+    return { ok: false as const, message: response.message || '접종 이름을 불러오지 못했습니다.' };
+  }
+  const vaccines = (response.data ?? [])
+    .map((row): VaccineNameOption | null => {
+      if (!row.vaccineNameId || !row.name) return null;
+      return { id: row.vaccineNameId, name: row.name };
+    })
+    .filter((row): row is VaccineNameOption => Boolean(row));
+  return { ok: true as const, vaccines };
+}
+
+async function listVaccinations(session: ApiSession, petId: string) {
+  const response = await springFetch.get<{ content?: VaccinationItemDto[] }>(
+    matchApiUrl.pet.vaccinations(petId),
+    { ...bearer(session.token), params: { page: 0, size: 50 }, cache: 'no-store' },
+  );
+  if (!response.success) {
+    return {
+      ok: false as const,
+      message: response.message || '예방접종 기록을 불러오지 못했습니다.',
+    };
+  }
+  const summaries = (response.data?.content ?? [])
+    .map(mapVaccination)
+    .filter((row): row is PetVaccination => Boolean(row));
+  const records = await Promise.all(
+    summaries.map(async (record) => {
+      const detail = await springFetch.get<VaccinationDetailDto>(
+        matchApiUrl.pet.vaccination(petId, record.id),
+        { ...bearer(session.token), cache: 'no-store' },
+      );
+      if (!detail.success || !detail.data) return record;
+      return {
+        ...record,
+        hospitalName: detail.data.hospitalName?.trim() ?? '',
+        memo: detail.data.memo?.trim() ?? '',
+      };
+    }),
+  );
+  return { ok: true as const, records };
+}
+
+async function createVaccination(session: ApiSession, petId: string, draft: PetVaccinationDraft) {
+  const { headers } = bearer(session.token);
+  const response = await springFetch.post(
+    matchApiUrl.pet.vaccinations(petId),
+    {
+      vaccineNameId: draft.vaccineNameId,
+      vaccinatedOn: draft.vaccinatedOn,
+      ...(draft.nextVaccinationOn ? { nextVaccinationOn: draft.nextVaccinationOn } : {}),
+      ...(draft.hospitalName ? { hospitalName: draft.hospitalName } : {}),
+      ...(draft.memo ? { memo: draft.memo } : {}),
+    },
+    {
+      headers: {
+        ...headers,
+        ...(draft.requestKey ? { 'Idempotency-Key': draft.requestKey } : {}),
+      },
+    },
+  );
+  if (!response.success) {
+    return { ok: false as const, message: response.message || '예방접종을 등록하지 못했습니다.' };
+  }
+  return { ok: true as const };
+}
+
 export const springPetAdapter: PetPort = {
   listCatalog,
   listPets,
@@ -203,4 +320,7 @@ export const springPetAdapter: PetPort = {
   readPet,
   updatePet,
   deletePets,
+  listVaccineNames,
+  listVaccinations,
+  createVaccination,
 };

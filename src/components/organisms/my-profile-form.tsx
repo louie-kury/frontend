@@ -249,6 +249,7 @@ export function MyProfileForm({
   return (
     <MyScreen
       title="내 정보 수정"
+      lead="닉네임과 소개는 다른 사람에게 보이는 정보입니다."
       footer={
         <>
           <Text

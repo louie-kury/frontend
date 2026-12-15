@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { MyGate } from '@/components/molecules/my-gate';
 import { MyPetForm } from '@/components/organisms/my-pet-form';
-import { loadMyPetPage, loadPetOptions } from '@/domains/my/interface/actions';
+import { loadMyPetPage, loadPetOptions, loadPetVaccinations } from '@/domains/my/interface/actions';
 import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
 export default function EditPetPage({
@@ -27,7 +27,7 @@ async function EditPetLoader({
   searchParams: Promise<{ error?: string }>;
 }) {
   const [{ id }, query, options] = await Promise.all([params, searchParams, loadPetOptions()]);
-  const loaded = await loadMyPetPage(id);
+  const [loaded, vaccinations] = await Promise.all([loadMyPetPage(id), loadPetVaccinations(id)]);
   if (!loaded.ok) {
     return (
       <MyGate>
@@ -45,6 +45,11 @@ async function EditPetLoader({
         error={query.error || (options.ok ? undefined : 'catalog')}
         speciesOptions={options.species}
         breeds={options.breeds}
+        vaccinations={{
+          vaccines: vaccinations.vaccines,
+          records: vaccinations.records,
+          message: vaccinations.ok ? '' : vaccinations.message,
+        }}
       />
     </MyGate>
   );

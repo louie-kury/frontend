@@ -180,16 +180,14 @@ export async function openMatchRequest(input: ConsultRequest, accountId: string)
   const department = input.department.trim();
   const userLat = coordinate(input.userLat);
   const userLng = coordinate(input.userLng);
-  const vet = department
-    ? await eligibleVet({
-        department,
-        declined: [],
-        accountId,
-        userLat,
-        userLng,
-        criteria: input.criteria,
-      })
-    : undefined;
+  const vet = await eligibleVet({
+    department,
+    declined: [],
+    accountId,
+    userLat,
+    userLng,
+    criteria: input.criteria,
+  });
   const created = await consultPrisma.consultRoom.create({
     data: {
       requestUuid: crypto.randomUUID(),

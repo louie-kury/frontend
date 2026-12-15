@@ -45,6 +45,30 @@ export type PetCatalog = {
   breeds: PetBreedOption[];
 };
 
+export type VaccineNameOption = {
+  id: string;
+  name: string;
+};
+
+export type PetVaccination = {
+  id: string;
+  vaccineNameId: string;
+  vaccineName: string;
+  vaccinatedOn: string;
+  nextVaccinationOn: string;
+  hospitalName: string;
+  memo: string;
+};
+
+export type PetVaccinationDraft = {
+  vaccineNameId: string;
+  vaccinatedOn: string;
+  nextVaccinationOn: string | null;
+  hospitalName: string | null;
+  memo: string | null;
+  requestKey?: string;
+};
+
 export type MemberPort = {
   readProfile(
     session: ApiSession,
@@ -82,5 +106,17 @@ export type PetPort = {
   deletePets(
     session: ApiSession,
     petIds: string[],
+  ): Promise<{ ok: true } | { ok: false; message: string }>;
+  listVaccineNames(
+    session: ApiSession,
+  ): Promise<{ ok: true; vaccines: VaccineNameOption[] } | { ok: false; message: string }>;
+  listVaccinations(
+    session: ApiSession,
+    petId: string,
+  ): Promise<{ ok: true; records: PetVaccination[] } | { ok: false; message: string }>;
+  createVaccination(
+    session: ApiSession,
+    petId: string,
+    draft: PetVaccinationDraft,
   ): Promise<{ ok: true } | { ok: false; message: string }>;
 };

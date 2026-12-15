@@ -21,7 +21,7 @@ export function MyPosts({
   const query = { tab, filter };
   const visible = filter === 'draft' ? myPosts.filter((post) => post.draft) : posts;
   return (
-    <MyScreen title="내가 쓴 글">
+    <MyScreen title="내가 쓴 글" lead="게시글과 댓글, 아직 올리지 않은 임시저장입니다.">
       <SegmentedControl label="내가 쓴 글 종류" columns={2}>
         <SegmentLink href={withQuery('/my/posts', query, { tab: 'post' })} pressed={tab === 'post'}>
           게시글

@@ -7,13 +7,21 @@ import { useRouter } from 'next/navigation';
 import { communityFeedPlaceholder, type BoardPost } from '@/domains/board/domain/catalog';
 import { communityFeedImage, toBoardPost } from '@/domains/board/domain/feed';
 import { deleteCommunityPost, loadCommunityPage } from '@/domains/board/interface/actions';
+import {
+  isReportId,
+  type ReportSubmission,
+  type ReportTarget,
+} from '@/domains/moderation/domain/report';
+import { loadReportReasons } from '@/domains/moderation/interface/actions';
 import { BoardAuthorCard } from '@/components/molecules/board-author-card';
+import { CommunityReportDrawer } from '@/components/molecules/community-report-drawer';
 import { CommunityPostLike } from '@/components/molecules/community-post-like';
 import { toggleBoardLike, useBoardLikes } from '@/components/molecules/board-likes';
 import { BottomDrawer } from '@/components/molecules/bottom-drawer';
 import { MyConfirm } from '@/components/molecules/my-confirm';
 import { ConsultIcon } from '@/components/atoms/consult-icon';
 import { ProfileMark } from '@/components/atoms/profile-mark';
+import { useAuth } from '@/components/providers/AuthProvider';
 import { BoardScreen } from '@/components/templates/board-screen';
 import { Text, textClass } from '@/components/ui/type';
 
@@ -38,6 +46,7 @@ export function CommunityList({
   error?: string;
 }) {
   const router = useRouter();
+  const { hasApiSession } = useAuth();
   const [, startTransition] = useTransition();
   const likes = useBoardLikes();
   const [category, setCategory] = useState('전체');
@@ -47,6 +56,11 @@ export function CommunityList({
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [removed, setRemoved] = useState<string[]>([]);
   const [actionError, setActionError] = useState('');
+  const [report, setReport] = useState<{
+    target: ReportTarget;
+    reasons: ReturnType<typeof loadReportReasons> | null;
+  } | null>(null);
+  const reportRequests = useRef(new Map<string, string>());
   const [extra, setExtra] = useState<BoardPost[]>([]);
   const [nextPage, setNextPage] = useState(initialNextPage);
   const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle');
@@ -115,6 +129,26 @@ export function CommunityList({
 
   const author = posts.find((post) => post.authorId === authorId);
   const authorPosts = author ? posts.filter((post) => post.authorId === author.authorId) : [];
+  const menuPost = posts.find((post) => post.id === menuId);
+  const authorMemberUuid = author?.authorMemberUuid ?? '';
+  const canReportAuthor = Boolean(author && !author.mine && isReportId(authorMemberUuid));
+
+  function openReport(target: ReportTarget) {
+    setMenuId(null);
+    setAuthorId(null);
+    setPostsOpen(false);
+    setReport({
+      target,
+      reasons: hasApiSession ? loadReportReasons(target.targetType) : null,
+    });
+  }
+
+  function reportRequestId(input: ReportSubmission) {
+    const submission = JSON.stringify(input);
+    const requestId = reportRequests.current.get(submission) ?? newReportRequestId();
+    reportRequests.current.set(submission, requestId);
+    return requestId;
+  }
 
   return (
     <BoardScreen
@@ -227,7 +261,7 @@ export function CommunityList({
                       >
                         {name}
                       </button>
-                      {post.mine ? (
+                      {post.mine || isReportId(post.id) ? (
                         <button
                           type="button"
                           aria-label="더보기"
@@ -309,6 +343,17 @@ export function CommunityList({
             liked={Boolean(likes[`profile:${author.authorId}`])}
             onLike={() => toggleBoardLike(`profile:${author.authorId}`)}
             onPosts={() => setPostsOpen(true)}
+            onReport={
+              canReportAuthor
+                ? () =>
+                    openReport({
+                      targetType: 'MEMBER',
+                      targetId: authorMemberUuid,
+                      postUuid: author.id,
+                      label: '유저 신고',
+                    })
+                : undefined
+            }
           />
         ) : null}
       </BottomDrawer>
@@ -341,23 +386,68 @@ export function CommunityList({
         ))}
       </BottomDrawer>
       <BottomDrawer open={Boolean(menuId)} title="게시글" onClose={() => setMenuId(null)}>
-        <Link
-          href={menuId ? `/community/${menuId}/edit` : '/community'}
-          className={textClass({ size: 'body' })}
-        >
-          수정
-        </Link>
-        <button
-          type="button"
-          className={`mt-3 block ${textClass({ size: 'body' })}`}
-          onClick={() => {
-            setDeleteId(menuId);
-            setMenuId(null);
-          }}
-        >
-          삭제
-        </button>
+        {menuPost?.mine ? (
+          <>
+            <Link
+              href={menuId ? `/community/${menuId}/edit` : '/community'}
+              className={textClass({ size: 'body' })}
+            >
+              수정
+            </Link>
+            <button
+              type="button"
+              className={`mt-3 block ${textClass({ size: 'body' })}`}
+              onClick={() => {
+                setDeleteId(menuId);
+                setMenuId(null);
+              }}
+            >
+              삭제
+            </button>
+          </>
+        ) : (
+          <div className="flex flex-col items-start gap-3">
+            {menuPost && isReportId(menuPost.id) ? (
+              <button
+                type="button"
+                className={textClass({ size: 'body' })}
+                onClick={() =>
+                  openReport({ targetType: 'POST', targetId: menuPost.id, label: '게시글 신고' })
+                }
+              >
+                게시글 신고
+              </button>
+            ) : null}
+            {menuPost && !menuPost.mine && isReportId(menuPost.authorMemberUuid ?? '') ? (
+              <button
+                type="button"
+                className={textClass({ size: 'body' })}
+                onClick={() =>
+                  openReport({
+                    targetType: 'MEMBER',
+                    targetId: menuPost.authorMemberUuid ?? '',
+                    postUuid: menuPost.id,
+                    label: '유저 신고',
+                  })
+                }
+              >
+                유저 신고
+              </button>
+            ) : null}
+          </div>
+        )}
       </BottomDrawer>
+      {report ? (
+        <CommunityReportDrawer
+          key={`${report.target.targetType}:${report.target.targetId}`}
+          target={report.target}
+          initialReasons={report.reasons}
+          returnTo="/community"
+          onClose={() => setReport(null)}
+          requestIdFor={reportRequestId}
+          onConfirmed={(input) => reportRequests.current.delete(JSON.stringify(input))}
+        />
+      ) : null}
       <MyConfirm
         open={Boolean(deleteId)}
         title="해당 글을 삭제하시겠습니까?"
@@ -381,6 +471,20 @@ export function CommunityList({
       />
     </BoardScreen>
   );
+}
+
+function newReportRequestId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    hex.slice(12, 16),
+    hex.slice(16, 20),
+    hex.slice(20),
+  ].join('-');
 }
 
 function FeedPhoto({ src }: { src: string }) {

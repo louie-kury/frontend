@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import Link from '@/components/ui/app-link';
-import { ConsultIcon } from '@/components/atoms/consult-icon';
+import { ChevronRight } from 'lucide-react';
 import { myPrimaryClass } from '@/components/atoms/my-field';
 import { MyAvatar } from '@/components/molecules/my-avatar';
 import { MyMenuGroup, MyMenuLink } from '@/components/molecules/my-menu-link';
 import { MyScreen } from '@/components/templates/my-screen';
 import { myMenuGroups, myPointBalance, type MyPet } from '@/domains/my/domain/catalog';
+import { petRegisterHref } from '@/domains/my/domain/petReturn';
 import { Text } from '@/components/ui/type';
 
 export function MyHome({
@@ -37,15 +38,22 @@ export function MyHome({
                 {nickname || '닉네임을 설정해 주세요'}
               </span>
             </span>
-            <ConsultIcon name="icon-chevron-right.svg" alt="" />
+            <span className="flex size-8 items-center justify-center rounded-full bg-[#f7f1ee] text-[#77565e]">
+              <ChevronRight size={16} aria-hidden />
+            </span>
           </Link>
           <Link
             href="/my/points"
             className="flex items-center justify-between bg-[#f7f1ee] px-4 py-3.5"
           >
-            <Text as="span" size="caption" tone="muted">
-              보유 포인트
-            </Text>
+            <span>
+              <Text as="span" size="caption" tone="muted" className="block">
+                보유 포인트
+              </Text>
+              <Text as="span" size="caption" tone="brand" className="mt-0.5 block">
+                충전·사용 내역
+              </Text>
+            </span>
             <Text as="span" weight="bold" tone="brand">
               {myPointBalance}
             </Text>
@@ -67,7 +75,7 @@ export function MyHome({
       {name ? (
         <section className="flex flex-col gap-3">
           <div className="flex items-center justify-between px-1">
-            <Text weight="bold">반려동물</Text>
+            <Text weight="bold">{pets.length > 0 ? `반려동물 ${pets.length}` : '반려동물'}</Text>
             <Link href="/my/pets" className="text-xs font-bold text-[#77565e]">
               전체
             </Link>
@@ -101,7 +109,7 @@ export function MyHome({
               </Link>
             ))}
             <Link
-              href="/my/pets/new"
+              href={petRegisterHref('/my')}
               className="flex w-[72px] shrink-0 flex-col items-center gap-1.5"
             >
               <span className="flex size-16 items-center justify-center rounded-full border border-dashed border-[#d9c9c3] bg-white text-2xl text-[#77565e]">
@@ -117,7 +125,7 @@ export function MyHome({
       {myMenuGroups.map((group) => (
         <MyMenuGroup key={group.title} title={group.title}>
           {group.items.map((item) => (
-            <MyMenuLink key={item.href} href={item.href} label={item.label} />
+            <MyMenuLink key={item.href} href={item.href} label={item.label} hint={item.hint} />
           ))}
         </MyMenuGroup>
       ))}

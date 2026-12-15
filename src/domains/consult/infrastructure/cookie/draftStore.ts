@@ -39,14 +39,21 @@ function readOverlay(value: unknown): ConsultOverlay {
   return '';
 }
 
+function readCoordinate(value: unknown) {
+  if (typeof value !== 'number' && typeof value !== 'string') return null;
+  if (typeof value === 'string' && !value.trim()) return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
 function readDraft(value: unknown): ConsultDraft {
   if (!value || typeof value !== 'object') {
     return initialConsultDraft;
   }
   const record = value as Partial<ConsultDraft>;
   const rating = Number(record.rating);
-  const userLat = Number(record.userLat);
-  const userLng = Number(record.userLng);
+  const userLat = readCoordinate(record.userLat);
+  const userLng = readCoordinate(record.userLng);
   return {
     ...initialConsultDraft,
     petId: readPet(record.petId),
