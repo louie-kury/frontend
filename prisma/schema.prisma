@@ -46,3 +46,21 @@ model ConsultMessage {
   @@index([roomId, createdAt])
   @@map("consult_messages")
 }
+
+model HospitalBookmark {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  accountId  String
+  hospitalId String
+  name       String
+  address    String
+  phone      String
+  vets       Int
+  likes      Int
+  tags       String[]
+  badges     String[]
+  createdAt  DateTime @default(now())
+
+  @@unique([accountId, hospitalId])
+  @@index([accountId, createdAt])
+  @@map("hospital_bookmarks")
+}

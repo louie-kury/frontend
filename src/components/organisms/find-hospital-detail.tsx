@@ -1,14 +1,17 @@
 import Link from '@/components/ui/app-link';
 import { findHospital, vetsAt } from '@/domains/find/domain/catalog';
+import { loadBookmarkedHospitalIds } from '@/domains/find/interface/bookmarkActions';
 import { ConfirmLink } from '@/components/molecules/confirm-link';
+import { HospitalBookmarkButton } from '@/components/molecules/hospital-bookmark-button';
 import { HospitalPlace } from '@/components/molecules/hospital-place';
 import { BoardScreen } from '@/components/templates/board-screen';
 import { Text } from '@/components/ui/type';
 
 const cardClass = 'rounded-[22px] bg-white p-4 shadow-[0_2px_8px_-4px_rgba(78,59,61,0.18)]';
 
-export function FindHospitalDetail({ id }: { id: string }) {
+export async function FindHospitalDetail({ id }: { id: string }) {
   const hospital = findHospital(id);
+  const saved = hospital ? (await loadBookmarkedHospitalIds()).includes(hospital.id) : false;
   if (!hospital) {
     return (
       <BoardScreen title="병원 및 수의사 찾기" backHref="/find">
@@ -35,10 +38,13 @@ export function FindHospitalDetail({ id }: { id: string }) {
       }
     >
       <section className={`${cardClass} flex flex-col gap-3`}>
-        <div>
-          <p className="text-xs font-medium text-[#77565e]">동물병원</p>
-          <h2 className="mt-1 text-lg leading-7 font-bold text-[#4e3b3d]">{hospital.name}</h2>
-          <p className="mt-1 text-sm leading-[22px] text-[#8d7266]">{hospital.address}</p>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-[#77565e]">동물병원</p>
+            <h2 className="mt-1 text-lg leading-7 font-bold text-[#4e3b3d]">{hospital.name}</h2>
+            <p className="mt-1 text-sm leading-[22px] text-[#8d7266]">{hospital.address}</p>
+          </div>
+          <HospitalBookmarkButton hospitalId={hospital.id} saved={saved} />
         </div>
         <div className="flex flex-wrap gap-1.5">
           {hospital.badges.map((badge) => (
