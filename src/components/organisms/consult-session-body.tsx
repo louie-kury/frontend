@@ -136,6 +136,7 @@ export function ConsultSessionBody({ state, live }: { state: ConsultDraft; live:
           />
         ) : (
           <ConsultVideoStage
+            roomId={live.roomId}
             petName={pet.name}
             vetName={vet.name}
             elapsed={elapsed}
