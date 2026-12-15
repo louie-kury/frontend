@@ -2,6 +2,7 @@ export type CommunityComment = {
   id: string;
   parentId: string | null;
   authorName: string;
+  authorMemberUuid?: string;
   authorPhoto?: string;
   mine: boolean;
   deleted: boolean;

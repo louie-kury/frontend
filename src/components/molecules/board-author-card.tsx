@@ -23,12 +23,14 @@ export function BoardAuthorCard({
   liked = false,
   onLike,
   onPosts,
+  onReport,
 }: {
   author: BoardAuthorView;
   posts: BoardAuthorPost[];
   liked?: boolean;
   onLike?: () => void;
   onPosts: () => void;
+  onReport?: () => void;
 }) {
   return (
     <div className="flex flex-col gap-3">
@@ -51,6 +53,15 @@ export function BoardAuthorCard({
           className={`w-fit ${textClass({ size: 'caption', tone: liked ? 'accent' : 'muted', weight: liked ? 'medium' : 'regular' })}`}
         >
           {liked ? '좋아요함' : '좋아요'}
+        </button>
+      ) : null}
+      {onReport ? (
+        <button
+          type="button"
+          onClick={onReport}
+          className={`w-fit ${textClass({ size: 'body', tone: 'accent' })}`}
+        >
+          유저 신고
         </button>
       ) : null}
       <button

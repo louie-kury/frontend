@@ -19,6 +19,7 @@ export function MyWithdraw({ error }: { error?: string }) {
   return (
     <MyScreen
       title="회원탈퇴"
+      lead="탈퇴하면 포인트와 상담, 글이 함께 삭제되고 되돌릴 수 없습니다."
       backHref="/my/settings"
       footer={
         <button

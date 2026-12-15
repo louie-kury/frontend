@@ -10,6 +10,7 @@ export function MyScreen({
   title,
   backHref = '/my',
   back,
+  lead,
   notice,
   footer,
   float,
@@ -18,6 +19,7 @@ export function MyScreen({
   title: string;
   backHref?: string;
   back?: ReactNode;
+  lead?: string;
   notice?: string;
   footer?: ReactNode;
   float?: ReactNode;
@@ -42,6 +44,11 @@ export function MyScreen({
       <ScreenScroll
         className={`gap-5 px-5 pt-3 [&>*]:shrink-0 ${footer ? 'pb-4' : float ? 'pb-44' : 'pb-28'}`}
       >
+        {lead ? (
+          <Text size="caption" tone="muted" className="px-1">
+            {lead}
+          </Text>
+        ) : null}
         {notice ? (
           <Text
             size="caption"

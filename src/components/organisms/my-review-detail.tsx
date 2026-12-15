@@ -9,6 +9,7 @@ export function MyReviewDetail({ edited }: { edited?: boolean }) {
   return (
     <MyScreen
       title="김길동 수의사 리뷰 상세"
+      lead="남긴 리뷰입니다. 아래에서 내용을 고칠 수 있습니다."
       footer={
         <Link href="/my/reviews" className={myPrimaryClass}>
           수정

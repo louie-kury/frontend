@@ -18,6 +18,7 @@ export function MyPassword({ error }: { error?: string }) {
   return (
     <MyScreen
       title="비밀번호 재설정"
+      lead="현재 비밀번호를 확인한 다음 새 비밀번호를 저장합니다."
       backHref="/my/settings"
       footer={
         <button type="submit" form="password-form" className={myPrimaryClass} disabled={!ready}>

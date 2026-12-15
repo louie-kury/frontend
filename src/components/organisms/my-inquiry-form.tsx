@@ -25,6 +25,7 @@ export function MyInquiryForm({ inquiry, error }: { inquiry?: Inquiry; error?: s
   return (
     <MyScreen
       title={inquiry ? '문의 수정' : '문의 등록'}
+      lead="제목, 분류, 내용을 적으면 등록할 수 있습니다."
       backHref="/my/inquiries"
       footer={
         <button type="submit" form="inquiry-form" className={myPrimaryClass} disabled={!ready}>

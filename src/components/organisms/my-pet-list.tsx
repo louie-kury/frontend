@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import Link from '@/components/ui/app-link';
 import { useRouter } from 'next/navigation';
 import { type MyPet } from '@/domains/my/domain/catalog';
+import { petRegisterHref } from '@/domains/my/domain/petReturn';
 import { deleteMyPets } from '@/domains/my/interface/actions';
 import { MyConfirm } from '@/components/molecules/my-confirm';
 import { PetIcon } from '@/components/atoms/pet-icon';
@@ -38,6 +39,7 @@ export function MyPetList({
   return (
     <MyScreen
       title="반려동물 관리"
+      lead="아이를 눌러 상세를 보고, 아래 추가로 새로 등록합니다."
       notice={
         notice === 'saved'
           ? '반려동물을 저장했습니다.'
@@ -48,7 +50,7 @@ export function MyPetList({
       footer={
         selecting ? undefined : (
           <Link
-            href="/my/pets/new"
+            href={petRegisterHref('/my/pets')}
             className="flex h-14 items-center justify-center rounded-2xl bg-[#77565e] text-[15px] font-bold text-white"
           >
             추가
@@ -56,7 +58,7 @@ export function MyPetList({
         )
       }
     >
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between rounded-2xl bg-white px-4 py-3">
         <button
           type="button"
           className="text-xs font-bold text-[#4e3b3d]"
@@ -132,10 +134,10 @@ export function MyPetList({
       {selecting && picked.length > 0 ? (
         <button
           type="button"
-          className="text-sm font-bold text-[#b14040]"
+          className="flex h-14 items-center justify-center rounded-2xl bg-[#b14040] text-[15px] font-bold text-white"
           onClick={() => setConfirm(true)}
         >
-          선택 삭제
+          {picked.length}마리 삭제
         </button>
       ) : null}
       <MyConfirm

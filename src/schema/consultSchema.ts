@@ -1,14 +1,18 @@
 import { z } from 'zod';
-import { criteriaOptions, departments, symptomOptions } from '@/domains/consult/domain/catalog';
+import { criteriaOptions } from '@/domains/consult/domain/catalog';
 
 const consultPetIdSchema = z.string().trim().min(1, '반려동물을 선택해 주세요.').max(64);
 
 const consultStartSchema = z.object({
   petId: consultPetIdSchema,
   urgency: z.literal('normal'),
-  department: z.string().min(1, '진료과목을 선택해 주세요.'),
-  criteria: z.string().min(1, '추천 기준을 선택해 주세요.'),
-  symptoms: z.string().min(1, '증상을 선택해 주세요.'),
+  department: z.string().trim().max(100),
+  criteria: z.union([z.literal(''), z.enum(criteriaOptions)]),
+  symptoms: z
+    .string()
+    .trim()
+    .min(1, '증상을 입력해 주세요.')
+    .max(200, '200자까지 입력할 수 있어요.'),
   method: z.enum(['voice', 'video', 'chat'], { error: '상담 방식을 선택해 주세요.' }),
   addressLine: z.string().min(1, '주소를 설정해 주세요.'),
 });
@@ -36,11 +40,18 @@ const consultUrgencySchema = z.enum(['normal', 'emergency'], {
   error: '상담 유형을 선택해 주세요.',
 });
 
-const consultDepartmentSchema = z.enum(departments, { error: '진료과목을 선택해 주세요.' });
+const consultDepartmentSchema = z.string().trim().max(100, '진료과목을 확인해 주세요.');
 
-const consultCriteriaSchema = z.enum(criteriaOptions, { error: '추천 기준을 선택해 주세요.' });
+const consultCriteriaSchema = z.union([
+  z.literal(''),
+  z.enum(criteriaOptions, { error: '추천 기준을 선택해 주세요.' }),
+]);
 
-const consultSymptomSchema = z.enum(symptomOptions, { error: '증상을 선택해 주세요.' });
+const consultSymptomSchema = z
+  .string()
+  .trim()
+  .min(1, '증상을 입력해 주세요.')
+  .max(200, '200자까지 입력할 수 있어요.');
 
 function coordinate(limit: number) {
   return z

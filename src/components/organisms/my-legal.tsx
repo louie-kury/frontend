@@ -12,8 +12,11 @@ export function MyLegal({
   body: string;
 }) {
   return (
-    <MyScreen title={title} backHref="/my/settings">
-      <Section tone="white" className="flex max-h-[28rem] flex-col gap-3 overflow-y-auto p-4">
+    <MyScreen title={title} lead="아래로 내려 내용을 확인합니다." backHref="/my/settings">
+      <Section
+        tone="white"
+        className="flex max-h-[28rem] flex-col gap-3 overflow-y-auto border border-[#eadfd9] p-4"
+      >
         <Text weight="bold">{heading}</Text>
         <Text size="caption">{body}</Text>
       </Section>

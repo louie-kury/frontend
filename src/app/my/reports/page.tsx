@@ -4,6 +4,7 @@ import { MyGate } from '@/components/molecules/my-gate';
 import { FilterLink } from '@/components/molecules/filter-link';
 import { MyScreen } from '@/components/templates/my-screen';
 import { Section } from '@/components/ui/section';
+import { MyEmpty } from '@/components/molecules/my-empty';
 import { Text, textClass } from '@/components/ui/type';
 import { loadMyReports } from '@/domains/moderation/interface/actions';
 import { firstQuery, withQuery } from '@/lib/query';
@@ -40,13 +41,14 @@ async function ReportsLoader({ searchParams }: { searchParams: SearchParams }) {
 
   return (
     <MyGate>
-      <MyScreen title="신고 내역">
+      <MyScreen title="신고 내역" lead="접수한 신고가 어떻게 처리됐는지 확인합니다.">
         {result.ok ? (
           <>
             {!result.items.content.length ? (
-              <Text tone="muted" className="py-10 text-center">
-                {page ? '이 페이지에 신고 내역이 없습니다.' : '접수한 신고가 없습니다.'}
-              </Text>
+              <MyEmpty
+                title={page ? '이 페이지에 신고 내역이 없습니다.' : '접수한 신고가 없습니다.'}
+                body="커뮤니티에서 신고하면 이곳에 처리 상태가 쌓입니다."
+              />
             ) : null}
             {result.items.content.map((report) => {
               const postId = report.targetType === 'POST' ? report.targetId : report.postUuid;

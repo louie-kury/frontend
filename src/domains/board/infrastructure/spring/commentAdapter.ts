@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { matchApiUrl } from '@/config/apiuri';
 import type { CommentPage, CommentSort, CommunityComment } from '@/domains/board/domain/comments';
+import { isReportId } from '@/domains/moderation/domain/report';
 import { formatPostedAt, type FeedResult } from '@/domains/board/domain/feed';
 import type { ApiSession } from '@/lib/apiSession';
 import { springFetch } from '@/lib/fetchClients';
@@ -51,6 +52,7 @@ function toComment(
     id: dto.commentUuid,
     parentId: dto.parentCommentUuid,
     authorName: author?.nickname?.trim() || author?.displayName?.trim() || '',
+    authorMemberUuid: author?.memberUuid && isReportId(author.memberUuid) ? author.memberUuid : '',
     authorPhoto: mediaId ? `/api/media/${mediaId}` : author?.profileImageUrl || undefined,
     mine: Boolean(authorId && authorId.toLowerCase() === session?.accountId.toLowerCase()),
     deleted: dto.deleted,

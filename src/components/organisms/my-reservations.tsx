@@ -10,6 +10,7 @@ import { myPrimaryClass, mySecondaryClass } from '@/components/atoms/my-field';
 import { compactQuery, withQuery } from '@/lib/query';
 import { Section } from '@/components/ui/section';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { MyEmpty } from '@/components/molecules/my-empty';
 import { Text } from '@/components/ui/type';
 
 const tabs = [
@@ -58,6 +59,7 @@ export function MyReservations({
   return (
     <MyScreen
       title="내원 예약 관리"
+      lead="상태별로 예약을 확인하고, 대기 중인 예약은 바꾸거나 취소할 수 있습니다."
       notice={notice === 'reserved' ? '내원 예약이 접수되었습니다.' : undefined}
     >
       <SegmentedControl label="예약 상태" columns={3}>
@@ -83,12 +85,15 @@ export function MyReservations({
         />
       </div>
       {items.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 py-16">
-          <Text>예약 내역이 없습니다.</Text>
-          <Link href="/find" className={myPrimaryClass}>
-            + 병원 검색
-          </Link>
-        </div>
+        <MyEmpty
+          title="예약 내역이 없습니다."
+          body="병원을 찾아 내원 일정을 잡아 보세요."
+          action={
+            <Link href="/find" className={myPrimaryClass}>
+              병원 검색
+            </Link>
+          }
+        />
       ) : (
         items.map((item) => (
           <Section

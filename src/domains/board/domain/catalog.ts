@@ -33,6 +33,7 @@ export type BoardPost = {
   id: string;
   authorId: string;
   authorName?: string;
+  authorMemberUuid?: string;
   mine?: boolean;
   category: string;
   title: string;

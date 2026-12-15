@@ -16,6 +16,7 @@ export function MyPointCharge({ error }: { error?: string }) {
   return (
     <MyScreen
       title="포인트 충전"
+      lead="금액을 고른 뒤 아래 충전을 누릅니다."
       footer={
         <button
           type="button"

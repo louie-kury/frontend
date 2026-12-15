@@ -9,6 +9,7 @@ export function MySavedHospital() {
   const hospital = savedHospitals[0];
   return (
     <MyScreen
+      lead="저장해 둔 병원입니다. 소속 수의사로 이어서 볼 수 있습니다."
       title={hospital.name}
       footer={
         <Link href="/find/reserve?hospital=on" className={myPrimaryClass}>

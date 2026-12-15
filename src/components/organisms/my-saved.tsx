@@ -17,7 +17,7 @@ export function MySaved({ tab, sort }: { tab: 'vet' | 'hospital'; sort: string }
   const vets = current === '별점 낮은 순' ? [...savedVets].reverse() : savedVets;
   const query = compactQuery({ tab, sort: current });
   return (
-    <MyScreen title="찜한 수의사/병원 관리">
+    <MyScreen title="찜한 수의사/병원 관리" lead="저장해 둔 수의사와 병원을 다시 엽니다.">
       <SegmentedControl label="찜 목록" columns={2}>
         <SegmentLink
           href={withQuery('/my/saved', {}, { tab: 'vet', sort: '최신등록 순' })}

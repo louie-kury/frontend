@@ -3,6 +3,7 @@
 import { useActionState, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { savePet } from '@/domains/my/interface/actions';
+import type { PetVaccination, VaccineNameOption } from '@/domains/my/application/port';
 import {
   petGenders,
   petNeuters,
@@ -10,6 +11,7 @@ import {
   type PetBreedOption,
   type PetSpeciesOption,
 } from '@/domains/my/domain/catalog';
+import { PetVaccinationPanel } from '@/components/organisms/pet-vaccination-panel';
 import { ConsultIcon } from '@/components/atoms/consult-icon';
 import { myInputClass, myLabelClass } from '@/components/atoms/my-field';
 import { BottomDrawer } from '@/components/molecules/bottom-drawer';
@@ -21,13 +23,21 @@ import { Text } from '@/components/ui/type';
 export function MyPetForm({
   pet,
   error,
+  returnTo,
   speciesOptions,
   breeds,
+  vaccinations,
 }: {
   pet?: MyPet;
   error?: string;
+  returnTo?: string;
   speciesOptions: PetSpeciesOption[];
   breeds: PetBreedOption[];
+  vaccinations?: {
+    vaccines: VaccineNameOption[];
+    records: PetVaccination[];
+    message: string;
+  };
 }) {
   const router = useRouter();
   const registration = useRef<{ input: string; key: string } | null>(null);
@@ -86,6 +96,7 @@ export function MyPetForm({
   const [step, setStep] = useState(0);
   const topRef = useRef<HTMLDivElement>(null);
   const back = pet ? `/my/pets/${pet.id}` : '/my/pets/new';
+  const leaveTo = returnTo || '/my/pets';
   const stepTitles = ['사진', '기본 정보', '건강'] as const;
 
   function showStep(next: number) {
@@ -96,12 +107,13 @@ export function MyPetForm({
   return (
     <MyScreen
       title={pet ? '반려동물 수정' : '반려동물 등록'}
+      lead="사진, 기본 정보, 건강 순서로 입력합니다."
       back={
         <button
           type="button"
           aria-label="뒤로가기"
           className="flex size-11 items-center justify-center"
-          onClick={() => (dirty ? setLeave(true) : router.push('/my/pets'))}
+          onClick={() => (dirty ? setLeave(true) : router.push(leaveTo))}
         >
           <ConsultIcon name="icon-chevron-left.svg" />
         </button>
@@ -176,6 +188,7 @@ export function MyPetForm({
         ) : null}
         <input type="hidden" name="id" value={pet?.id ?? ''} />
         <input type="hidden" name="back" value={back} />
+        {returnTo ? <input type="hidden" name="returnTo" value={returnTo} /> : null}
         <input type="hidden" name="speciesId" value={speciesId} />
         <input type="hidden" name="breedId" value={breedId} />
         <input type="hidden" name="gender" value={gender} />
@@ -235,6 +248,18 @@ export function MyPetForm({
                 <UnitInput name="weight" value={weight} unit="kg" onChange={setWeight} />
               </Field>
             </div>
+            {pet && vaccinations ? (
+              <PetVaccinationPanel
+                petId={pet.id}
+                vaccines={vaccinations.vaccines}
+                records={vaccinations.records}
+                message={vaccinations.message}
+              />
+            ) : (
+              <Text size="caption" tone="muted">
+                반려동물을 저장한 뒤 예방접종을 등록할 수 있습니다.
+              </Text>
+            )}
           </Section>
         </div>
         {saveError || error ? (
@@ -342,7 +367,7 @@ export function MyPetForm({
         body="수정중인 내용이 있습니다. 저장하지 않고 나가게 될 경우 수정된 내용은 저장되지 않습니다."
         confirmLabel="확인"
         onCancel={() => setLeave(false)}
-        onConfirm={() => router.push('/my/pets')}
+        onConfirm={() => router.push(leaveTo)}
       />
     </MyScreen>
   );

@@ -1,6 +1,5 @@
 import { LoginToggle } from '@/components/molecules/login-toggle';
 import { MyScreen } from '@/components/templates/my-screen';
-import { Section } from '@/components/ui/section';
 import { Text } from '@/components/ui/type';
 
 const links = [
@@ -11,13 +10,22 @@ const links = [
 
 export function MyLoginLinks() {
   return (
-    <MyScreen title="로그인 연동" backHref="/my/settings">
-      {links.map((item) => (
-        <Section key={item.name} tone="white" className="flex items-center justify-between p-4">
-          <Text weight="medium">{item.name}</Text>
-          <LoginToggle name={item.name} defaultOn={item.on} />
-        </Section>
-      ))}
+    <MyScreen
+      title="로그인 연동"
+      lead="켜 둔 계정으로도 로그인할 수 있습니다."
+      backHref="/my/settings"
+    >
+      <div className="overflow-hidden rounded-[22px] border border-[#eadfd9] bg-white">
+        {links.map((item) => (
+          <div
+            key={item.name}
+            className="flex items-center justify-between gap-3 border-b border-[#f3ebe7] px-4 py-4 last:border-b-0"
+          >
+            <Text weight="medium">{item.name}</Text>
+            <LoginToggle name={item.name} defaultOn={item.on} />
+          </div>
+        ))}
+      </div>
     </MyScreen>
   );
 }

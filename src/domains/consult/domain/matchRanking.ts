@@ -43,10 +43,11 @@ export function chooseMatchVet<T extends MatchCandidate>(input: {
   );
   if (eligible.length === 0) return undefined;
 
-  const departmentMatches = eligible.filter((vet) =>
-    sameCondition(vet.specialty, input.department),
-  );
-  const candidates = departmentMatches.length > 0 ? departmentMatches : eligible;
+  const department = input.department.trim();
+  const scoped = department
+    ? eligible.filter((vet) => sameCondition(vet.specialty, department))
+    : eligible;
+  if (scoped.length === 0) return undefined;
 
   const origin =
     input.userLat != null &&
@@ -55,14 +56,14 @@ export function chooseMatchVet<T extends MatchCandidate>(input: {
     Number.isFinite(input.userLng)
       ? { lat: input.userLat, lng: input.userLng }
       : null;
-  const ranked = candidates.map((vet) => ({
+  const ranked = scoped.map((vet) => ({
     vet,
     distance:
       origin && vet.latitude != null && vet.longitude != null
         ? distanceKm(origin.lat, origin.lng, vet.latitude, vet.longitude)
         : Number.POSITIVE_INFINITY,
   }));
-  const byDistance = input.criteria.includes('거리');
+  const byDistance = !input.criteria.trim() || input.criteria.includes('거리');
   const sort = (rows: typeof ranked) =>
     [...rows].sort((left, right) => {
       if (byDistance) {
@@ -71,12 +72,11 @@ export function chooseMatchVet<T extends MatchCandidate>(input: {
       return right.vet.rating - left.vet.rating || left.distance - right.distance;
     });
 
-  if (byDistance && origin && departmentMatches.length > 0) {
+  if (byDistance && origin) {
     for (const radius of DISTANCE_WAVES_KM) {
       const near = ranked.filter((row) => row.distance <= radius);
       if (near.length > 0) return sort(near)[0]?.vet;
     }
   }
-  if (departmentMatches.length === 0 || (byDistance && origin)) return candidates[0];
   return sort(ranked)[0]?.vet;
 }

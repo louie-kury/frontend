@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { ReplacedSessionOnce } from '@/components/auth/replaced-session';
 import { ConsultPrepForm } from '@/components/organisms/consult-prep-form';
 import { readConsultDraft } from '@/domains/consult/application/consultService';
+import { loadConsultCatalog } from '@/domains/consult/infrastructure/spring/consultCatalog';
 import { loadMyPetsPage } from '@/domains/my/interface/actions';
 import { RouteSkeleton } from '@/components/templates/route-skeleton';
 
@@ -18,10 +19,11 @@ export default function ConsultPage({
 }
 
 async function ConsultPrepLoader({ searchParams }: { searchParams: Promise<{ notice?: string }> }) {
-  const [draft, query, loaded] = await Promise.all([
+  const [draft, query, loaded, catalog] = await Promise.all([
     readConsultDraft(),
     searchParams,
     loadMyPetsPage(),
+    loadConsultCatalog(),
   ]);
   const pets = loaded.ok ? loaded.pets : [];
   const selected = pets.find((pet) => pet.id === draft.petId) ?? pets[0];
@@ -37,6 +39,8 @@ async function ConsultPrepLoader({ searchParams }: { searchParams: Promise<{ not
         notice={query.notice === 'address'}
         pets={pets}
         signedOut={loaded.signedOut}
+        departments={catalog.departments}
+        symptomChoices={catalog.symptoms}
       />
     </>
   );
