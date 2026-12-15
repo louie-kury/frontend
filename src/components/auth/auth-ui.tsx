@@ -1,41 +1,25 @@
 import type { ReactNode } from 'react';
-import { SignupSubmitButton } from '@/components/atoms/signup-submit-button';
+import { AuthCloseButton } from '@/components/auth/auth-close-button';
 import { AuthIcon } from '@/components/auth/auth-icon';
 
 export function AuthHeader({
   title,
-  onBack,
-  backSubmit = false,
+  closeLabel = '닫기',
+  onClose,
+  back,
 }: {
   title: string;
-  onBack?: () => void;
-  backSubmit?: boolean;
+  closeLabel?: string;
+  onClose?: () => void;
+  back?: ReactNode;
 }) {
   return (
-    <header className="flex h-12 shrink-0 items-center gap-2 px-6">
-      {backSubmit ? (
-        <SignupSubmitButton
-          intent="back"
-          ariaLabel="뒤로가기"
-          pendingLabel="이동"
-          className="flex size-11 items-center justify-center"
-        >
-          <AuthIcon name="chevron-left" width={24} height={24} alt="" />
-        </SignupSubmitButton>
-      ) : (
-        <button
-          type="button"
-          aria-label="뒤로가기"
-          onClick={onBack}
-          className="flex size-11 items-center justify-center"
-        >
-          <AuthIcon name="chevron-left" width={24} height={24} alt="" />
-        </button>
-      )}
+    <header className="flex h-12 shrink-0 items-center px-6">
+      {back ?? <span className="size-11 shrink-0" aria-hidden="true" />}
       <p className="flex-1 text-center text-sm leading-[22px] font-medium text-[#4e3b3d]">
         {title}
       </p>
-      <p className="text-[22px] leading-none font-bold text-[#4e3b3d]">PawInTalk</p>
+      <AuthCloseButton label={closeLabel} onClose={onClose} />
     </header>
   );
 }
