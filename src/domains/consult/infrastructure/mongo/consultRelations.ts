@@ -1,4 +1,9 @@
+import { setDefaultResultOrder } from 'node:dns';
+import { setDefaultAutoSelectFamily } from 'node:net';
 import { MongoClient } from 'mongodb';
+
+setDefaultResultOrder('ipv4first');
+setDefaultAutoSelectFamily(false);
 
 type BlockDoc = {
   ownerAccountId: string;
@@ -27,7 +32,12 @@ function mongo() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL');
   if (!globalMongo.consultRelationsMongo) {
-    globalMongo.consultRelationsMongo = new MongoClient(url);
+    globalMongo.consultRelationsMongo = new MongoClient(url, {
+      serverSelectionTimeoutMS: 8000,
+      autoSelectFamily: false,
+      family: 4,
+      tls: true,
+    });
   }
   return globalMongo.consultRelationsMongo;
 }
