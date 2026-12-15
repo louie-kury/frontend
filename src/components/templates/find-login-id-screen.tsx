@@ -1,13 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { AuthHeader, PrimaryButton, TextField } from '@/components/auth/auth-ui';
 import { requestLoginId } from '@/domains/recovery/infrastructure/spring/client';
 import Link from '@/components/ui/app-link';
 
 export function FindLoginIdScreen() {
-  const router = useRouter();
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
   const [sent, setSent] = useState(false);
@@ -23,7 +21,7 @@ export function FindLoginIdScreen() {
 
   return (
     <div className="flex min-h-full flex-col bg-[#faf6f2] text-[#4e3b3d]">
-      <AuthHeader title="아이디 찾기" onBack={() => router.push('/login')} />
+      <AuthHeader title="아이디 찾기" />
       <main className="flex flex-1 flex-col px-6 pt-8 pb-10">
         <h1 className="text-[26px] leading-9 font-bold">가입 이메일로 아이디를 보내 드려요</h1>
         <p className="mt-2 text-sm leading-[22px] text-[#8d7266]">

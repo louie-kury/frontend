@@ -1,9 +1,14 @@
 'use client';
 
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { SignupFormState } from '@/domains/signup/domain/state';
 import { signupFlow } from '@/domains/signup/domain/state';
+import { authReturnPath } from '@/components/auth/auth-return';
+import { AuthIcon } from '@/components/auth/auth-icon';
 import { AuthHeader, StepProgress } from '@/components/auth/auth-ui';
+import { SignupSubmitButton } from '@/components/atoms/signup-submit-button';
+import { SignupLeaveConfirm } from '@/components/molecules/signup-leave-confirm';
 import { SignupHiddenFields } from '@/components/molecules/signup-hidden-fields';
 import { SignupStepActions } from '@/components/molecules/signup-step-actions';
 import { SignupForm } from '@/components/organisms/signup-form';
@@ -28,6 +33,31 @@ const STEP_LABEL: Record<SignupStep, string> = {
   done: '완료',
 };
 
+function SignupBack({ canStepBack, onLeave }: { canStepBack: boolean; onLeave: () => void }) {
+  if (canStepBack) {
+    return (
+      <SignupSubmitButton
+        intent="back"
+        ariaLabel="뒤로가기"
+        pendingLabel="이동"
+        className="flex size-11 shrink-0 items-center justify-center"
+      >
+        <AuthIcon name="chevron-left" width={24} height={24} alt="" />
+      </SignupSubmitButton>
+    );
+  }
+  return (
+    <button
+      type="button"
+      aria-label="뒤로가기"
+      onClick={onLeave}
+      className="flex size-11 shrink-0 items-center justify-center"
+    >
+      <AuthIcon name="chevron-left" width={24} height={24} alt="" />
+    </button>
+  );
+}
+
 export function SignupWizard({ social }: { social: boolean }) {
   return (
     <SignupForm>
@@ -38,8 +68,19 @@ export function SignupWizard({ social }: { social: boolean }) {
 
 function SignupScreen({ state }: { state: SignupFormState }) {
   const router = useRouter();
+  const [leaveOpen, setLeaveOpen] = useState(false);
   const flow = signupFlow(state.social);
   const index = Math.max(flow.indexOf(state.step), 0);
+  const finished = state.step === 'done';
+
+  function requestLeave() {
+    if (finished) {
+      router.push(authReturnPath());
+      return;
+    }
+    setLeaveOpen(true);
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col text-[#4e3b3d]">
       <input type="hidden" name="social" value={state.social ? '1' : ''} />
@@ -49,11 +90,15 @@ function SignupScreen({ state }: { state: SignupFormState }) {
       <input type="hidden" name="emailSentAt" value={String(state.emailSentAt || '')} />
       <SignupHiddenFields state={state} />
       <AuthHeader
-        title={state.step === 'done' ? '가입 완료' : '회원가입'}
-        onBack={
-          state.step === 'terms' || state.step === 'done' ? () => router.push('/') : undefined
-        }
-        backSubmit={state.step !== 'terms' && state.step !== 'done'}
+        title={finished ? '가입 완료' : '회원가입'}
+        closeLabel={finished ? '닫기' : '가입 취소'}
+        onClose={requestLeave}
+        back={finished ? undefined : <SignupBack canStepBack={index > 0} onLeave={requestLeave} />}
+      />
+      <SignupLeaveConfirm
+        open={leaveOpen}
+        onStay={() => setLeaveOpen(false)}
+        onLeave={() => router.push(authReturnPath())}
       />
       {state.step === 'done' ? null : (
         <div className="px-6 pt-3 pb-3">
@@ -69,7 +114,7 @@ function SignupScreen({ state }: { state: SignupFormState }) {
         <SignupStepBody state={state} />
       </div>
       <div className="shrink-0 px-6 py-4">
-        <SignupStepActions state={state} />
+        <SignupStepActions state={state} onCancel={requestLeave} />
       </div>
     </div>
   );

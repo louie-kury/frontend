@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { Noto_Sans_KR } from 'next/font/google';
+import { AuthReturnMemory } from '@/components/auth/auth-return-memory';
 import AuthShell from '@/components/providers/AuthShell';
 import { NavigationVeil } from '@/components/templates/link-pending';
 import { AppLoading } from '@/components/templates/route-skeleton';
@@ -22,6 +23,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
     <html lang="ko" className={`${notoSansKr.variable} h-dvh`}>
       <body className="h-dvh min-h-0 bg-[#faf6f2] font-sans text-[#4e3b3d] antialiased">
         <Suspense fallback={<AppLoading />}>
+          <AuthReturnMemory />
           <AuthShell>{children}</AuthShell>
         </Suspense>
         <NavigationVeil />
