@@ -18,13 +18,41 @@ export type ClinicVet = {
   longitude: number | null;
 };
 
-export async function listAvailableVets(method = '') {
-  const channel = method.trim().toLowerCase();
-  const video = channel === 'video' || channel === 'voice';
-  const chat = channel === 'chat';
-  const wantsVideo = video || (!video && !chat) ? 1 : 0;
-  const wantsChat = chat || (!video && !chat) ? 1 : 0;
-  const connection = await mysql.createConnection({
+export async function readAssignedClinic(vetUuid?: string, hospitalUuid?: string) {
+  if (!vetUuid && !hospitalUuid) return null;
+  const connection = await openClinic();
+  try {
+    const [rows] = await connection.query(
+      `SELECT v.name AS vetName, v.specialty AS specialty, v.major AS major,
+              h.name AS hospitalName, h.road_address AS address, h.tel AS tel
+         FROM svc_clinic.hospital h
+         LEFT JOIN svc_clinic.veterinarian v ON v.uuid = ?
+        WHERE h.uuid = ?
+        LIMIT 1`,
+      [vetUuid ?? '', hospitalUuid ?? ''],
+    );
+    const row = (rows as Array<Record<string, unknown>>)[0];
+    if (!row) return null;
+    const specialty = text(row.specialty);
+    const major = text(row.major);
+    return {
+      vetName: text(row.vetName),
+      specialty: specialty || major,
+      hospitalName: text(row.hospitalName),
+      address: text(row.address),
+      phone: text(row.tel),
+    };
+  } finally {
+    await connection.end();
+  }
+}
+
+function text(value: unknown) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function openClinic() {
+  return mysql.createConnection({
     host: process.env.MYSQL_HOST || '192.168.10.137',
     port: Number(process.env.MYSQL_PORT || 3306),
     user: process.env.MYSQL_USERNAME || '',
@@ -33,6 +61,15 @@ export async function listAvailableVets(method = '') {
     allowPublicKeyRetrieval: true,
     connectTimeout: 2000,
   });
+}
+
+export async function listAvailableVets(method = '') {
+  const channel = method.trim().toLowerCase();
+  const video = channel === 'video' || channel === 'voice';
+  const chat = channel === 'chat';
+  const wantsVideo = video || (!video && !chat) ? 1 : 0;
+  const wantsChat = chat || (!video && !chat) ? 1 : 0;
+  const connection = await openClinic();
   try {
     const [rows] = await connection.query(
       `SELECT v.uuid AS vetUuid, v.account_uuid AS accountUuid, v.name AS vetName, v.specialty AS specialty,

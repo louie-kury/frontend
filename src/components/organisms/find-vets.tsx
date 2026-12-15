@@ -4,6 +4,7 @@ import {
   findHospitals,
   findRegions,
   findVets,
+  matchesRatingSearch,
   vetSorts,
 } from '@/domains/find/domain/catalog';
 import { EmergencyMap } from '@/components/molecules/emergency-map';
@@ -37,7 +38,13 @@ export function FindVets({ query }: { query: Query }) {
   const items = findVets
     .filter((vet) => {
       const hospital = findHospitals.find((item) => item.id === vet.hospitalId);
-      if (keyword && !`${vet.name}${hospital?.name ?? ''}`.includes(keyword)) return false;
+      if (
+        keyword &&
+        !`${vet.name}${hospital?.name ?? ''}`.includes(keyword) &&
+        !matchesRatingSearch(vet.rating, keyword)
+      ) {
+        return false;
+      }
       if (district !== '전체' && !hospital?.address.includes(district)) return false;
       return true;
     })
@@ -65,8 +72,8 @@ export function FindVets({ query }: { query: Query }) {
             <input
               name="q"
               defaultValue={keyword}
-              placeholder="수의사 또는 병원 이름"
-              aria-label="수의사 또는 병원 이름"
+              placeholder="수의사, 병원 이름 또는 평점"
+              aria-label="수의사, 병원 이름 또는 평점"
               className="h-11 min-w-0 flex-1 rounded-xl border-0 bg-[#faf6f2] px-3 text-[16px] text-[#4e3b3d] outline-none placeholder:text-[#8d7266]"
             />
             {Object.entries(state)

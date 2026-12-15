@@ -1,6 +1,6 @@
 export type ConsultChatView = {
   id: string;
-  from: 'me' | 'vet';
+  from: 'me' | 'vet' | 'system';
   text: string;
   time: string;
   mediaKind?: 'image' | 'video';
@@ -15,6 +15,7 @@ export type ConsultLive = {
   vetField: string;
   clinic: string;
   clinicAddress: string;
+  clinicPhone: string;
   ended: boolean;
   error: string;
 };
@@ -27,6 +28,7 @@ export const emptyConsultLive: ConsultLive = {
   vetField: '',
   clinic: '',
   clinicAddress: '',
+  clinicPhone: '',
   ended: false,
   error: '',
 };

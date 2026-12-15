@@ -582,12 +582,11 @@ export async function submitConsultSession(
   }
 
   if (intent === 'confirm-end') {
-    const saved = { ...next, overlay: '' as const, panel: '' as const };
-    await writeConsultDraft(saved);
     try {
+      await writeConsultDraft({ ...next, overlay: '' as const, panel: '' as const });
       await finishConsultChat();
     } catch {
-      // Ending the screen still continues when the chat store is unavailable.
+      // 상담실 저장이 실패해도 종료 화면으로 넘어간다.
     }
     redirect('/consult/done');
   }
@@ -653,9 +652,20 @@ export async function submitConsultDone(
       note: parsed.data.review,
     });
     if (!recorded.ok) {
-      return { ...next, overlay: 'review', fieldError: recorded.message };
+      return {
+        ...next,
+        overlay: 'review' as const,
+        fieldError: recorded.message,
+        reviewSaved: false,
+      };
     }
-    const saved = { ...next, overlay: '' as const, fieldError: '' };
+    const saved = {
+      ...next,
+      overlay: '' as const,
+      fieldError: '',
+      reviewSaved: true,
+      vetScore: recorded.vetScore,
+    };
     await writeConsultDraft(saved);
     return saved;
   }

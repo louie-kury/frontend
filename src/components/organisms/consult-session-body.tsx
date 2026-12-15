@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
-import { Building2, ChevronDown, MapPin } from 'lucide-react';
+import { Building2, ChevronDown, MapPin, Phone } from 'lucide-react';
 import type { ConsultLive } from '@/domains/consult/domain/chat';
 import type { ConsultDraft } from '@/domains/consult/domain/model';
 import { ConsultIcon } from '@/components/atoms/consult-icon';
@@ -23,6 +23,7 @@ function sessionVet(live: ConsultLive) {
     field: live.vetField,
     clinic: live.clinic,
     address: live.clinicAddress,
+    phone: live.clinicPhone,
     photo: matchedVet.photo,
   };
 }
@@ -130,7 +131,14 @@ export function VetCard({
 }: {
   ended: boolean;
   collapsible?: boolean;
-  vet?: { name: string; field: string; clinic: string; address: string; photo: string };
+  vet?: {
+    name: string;
+    field: string;
+    clinic: string;
+    address: string;
+    phone?: string;
+    photo: string;
+  };
 }) {
   const [open, setOpen] = useState(true);
   const status = ended ? '상담 종료' : '상담중';
@@ -211,6 +219,12 @@ export function VetCard({
             <p className="flex items-center gap-1.5 text-[11px] leading-4 text-[#796a70]">
               <MapPin aria-hidden className="size-3 shrink-0 text-[#a8989c]" strokeWidth={1.75} />
               <span className="min-w-0 truncate">{vet.address}</span>
+            </p>
+          ) : null}
+          {vet.phone ? (
+            <p className="flex items-center gap-1.5 text-[11px] leading-4 text-[#796a70]">
+              <Phone aria-hidden className="size-3 shrink-0 text-[#a8989c]" strokeWidth={1.75} />
+              <span className="min-w-0 truncate">{vet.phone}</span>
             </p>
           ) : null}
         </div>
@@ -364,6 +378,38 @@ function MemoField({ memo, seq }: { memo: string; seq: number }) {
   );
 }
 
+function VetFacts({
+  vet,
+}: {
+  vet: { field: string; clinic: string; address: string; phone?: string };
+}) {
+  if (!vet.field && !vet.clinic && !vet.address && !vet.phone) return null;
+  return (
+    <div className="mt-0.5 flex flex-col">
+      {vet.field ? (
+        <Text size="caption" tone="brand" className="truncate">
+          {vet.field}
+        </Text>
+      ) : null}
+      {vet.clinic ? (
+        <Text size="caption" tone="muted" className="truncate">
+          {vet.clinic}
+        </Text>
+      ) : null}
+      {vet.address ? (
+        <Text size="caption" tone="muted" className="truncate">
+          {vet.address}
+        </Text>
+      ) : null}
+      {vet.phone ? (
+        <Text size="caption" tone="muted" className="truncate">
+          {vet.phone}
+        </Text>
+      ) : null}
+    </div>
+  );
+}
+
 function ChatDesk({
   state,
   elapsed,
@@ -378,7 +424,7 @@ function ChatDesk({
   const vet = sessionVet(live);
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-[#faf6f2]">
-      <div className="flex shrink-0 items-center gap-2.5 border-b border-[#e4d8d4] bg-white px-4 py-2.5">
+      <div className="flex shrink-0 items-start gap-2.5 border-b border-[#e4d8d4] bg-white px-4 py-2.5">
         <Image
           src={vet.photo}
           alt=""
@@ -387,16 +433,19 @@ function ChatDesk({
           className="size-10 rounded-full object-cover"
         />
         <div className="min-w-0 flex-1">
-          <Text weight="bold" className="truncate">
-            {vet.name}
-          </Text>
-          {ended ? (
-            <Text size="caption" className="text-[#38684f]">
-              상담 종료
+          <div className="flex items-center gap-2">
+            <Text weight="bold" className="min-w-0 truncate">
+              {vet.name}
             </Text>
-          ) : (
-            <ConsultElapsed elapsed={elapsed} tone="light" />
-          )}
+            {ended ? (
+              <Text size="caption" className="shrink-0 text-[#38684f]">
+                상담 종료
+              </Text>
+            ) : (
+              <ConsultElapsed elapsed={elapsed} tone="light" />
+            )}
+          </div>
+          <VetFacts vet={vet} />
         </div>
         {ended ? null : (
           <button

@@ -24,7 +24,9 @@ export function ConsultDoneForm({
 
   return (
     <ScreenForm action={formAction} className="relative">
-      <input type="hidden" name="rating" value={String(state.rating)} />
+      {state.overlay === 'review' ? null : (
+        <input type="hidden" name="rating" value={String(state.rating)} />
+      )}
       {state.overlay === 'review' ? null : (
         <input type="hidden" name="review" value={state.review} />
       )}

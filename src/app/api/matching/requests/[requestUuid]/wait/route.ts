@@ -58,7 +58,7 @@ export async function GET(request: Request, context: { params: Promise<{ request
               finish();
               return;
             }
-            await pause(2000);
+            await pause(500);
             continue;
           }
           missing = 0;
@@ -67,7 +67,7 @@ export async function GET(request: Request, context: { params: Promise<{ request
             finish();
             return;
           }
-          await pause(2000);
+          await pause(500);
         }
       })().catch(() => {
         write(
