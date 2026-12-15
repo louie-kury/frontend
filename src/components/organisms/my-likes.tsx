@@ -10,7 +10,7 @@ export function MyLikes({ tab, kind }: { tab: 'like' | 'save'; kind: 'post' | 'c
   const query = { tab, kind };
   const posts = tab === 'save' || kind === 'post';
   return (
-    <MyScreen title="관심 콘텐츠">
+    <MyScreen title="관심 콘텐츠" lead="좋아요를 누른 글과 저장해 둔 글입니다.">
       <SegmentedControl label="관심 콘텐츠" columns={2}>
         <SegmentLink href={withQuery('/my/likes', query, { tab: 'like' })} pressed={tab === 'like'}>
           좋아요

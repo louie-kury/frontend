@@ -42,7 +42,12 @@ function coordinate(value: number | null | undefined) {
 function locationOf(input: ConsultRequest) {
   const latitude = coordinate(input.userLat);
   const longitude = coordinate(input.userLng);
-  if (latitude != null && longitude != null && Math.abs(latitude) <= 90) {
+  if (
+    latitude != null &&
+    longitude != null &&
+    Math.abs(latitude) <= 90 &&
+    !(latitude === 0 && longitude === 0)
+  ) {
     return { latitude, longitude };
   }
   const center = nearestEmergencyCenter(input.addressLine);
@@ -102,11 +107,28 @@ async function createRemoteConsultation(
     if (subjects.code === 0) return { kind: 'unavailable' };
     return { kind: 'rejected', message: subjects.message || '진료과목을 불러오지 못했습니다.' };
   }
-  const subject = (subjects.data ?? []).find((row) => row.name?.trim() === input.department.trim());
+  const selectedName = input.department.trim();
+  const subject = (subjects.data ?? []).find((row) =>
+    selectedName ? row.name?.trim() === selectedName : row.name?.trim() === '전체',
+  );
   const medicalSubjectId = subject?.medicalSubjectId ?? '';
   if (!UUID.test(medicalSubjectId)) {
-    return { kind: 'rejected', message: '선택한 진료과목을 찾지 못했습니다.' };
+    return {
+      kind: 'rejected',
+      message: selectedName
+        ? '선택한 진료과목을 찾지 못했습니다.'
+        : '전체 진료과목을 찾지 못했습니다.',
+    };
   }
+  const symptomCatalog = await springFetch.get<unknown>(matchApiUrl.matching.symptoms, {
+    headers,
+    timeout: 8000,
+  });
+  const preference = !symptomCatalog.success
+    ? undefined
+    : input.criteria.includes('평점')
+      ? 'RATING'
+      : 'DISTANCE';
   const created = await springFetch.post<RemoteConsultation>(
     matchApiUrl.matching.consultations,
     {
@@ -114,6 +136,7 @@ async function createRemoteConsultation(
       medicalSubjectId,
       isEmergency: input.urgency === 'emergency',
       channel,
+      ...(preference ? { preference } : {}),
       symptom: input.symptoms.trim().slice(0, 200),
       location: locationOf(input),
     },

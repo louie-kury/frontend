@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
+import { PetRegisteredToast } from '@/components/molecules/pet-registered-toast';
 import { ServiceIntro } from '@/components/organisms/service-intro';
 
 export function DesktopStage({ children }: { children: ReactNode }) {
@@ -12,6 +13,9 @@ export function DesktopStage({ children }: { children: ReactNode }) {
             className="relative h-full min-h-0 w-full scrollbar-none overflow-hidden bg-[#faf6f2] lg:rounded-[36px]"
           >
             {children}
+            <Suspense fallback={null}>
+              <PetRegisteredToast />
+            </Suspense>
           </div>
         </div>
       </div>

@@ -10,6 +10,7 @@ export function MySavedVet() {
   return (
     <MyScreen
       title={vet.name}
+      lead="저장해 둔 수의사입니다. 아래에서 내원을 신청할 수 있습니다."
       footer={
         <Link href="/find/reserve?hospital=on&vet=kim" className={myPrimaryClass}>
           이 의사에게 내원 진료 신청하기

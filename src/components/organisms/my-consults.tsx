@@ -18,12 +18,12 @@ export function MyConsults() {
   const [again, setAgain] = useState(false);
   const [sort, setSort] = useState('최신 순');
   return (
-    <MyScreen title="상담 관리">
+    <MyScreen title="상담 관리" lead="최근 상담을 다시 보거나, 같은 증상으로 재상담할 수 있습니다.">
       <MySort options={['최신 순', '상담일자 순', '상담시간 순']} value={sort} onChange={setSort} />
       <MyRecordCard record={careRecord} />
       <Link
         href={`/community/share?symptom=${encodeURIComponent(careRecord.symptom)}&method=${encodeURIComponent(shareMethod(careRecord.method))}&date=${encodeURIComponent(careRecord.date)}`}
-        className="text-[13px] leading-5 text-[#4e3b3d]"
+        className="flex h-12 items-center justify-center rounded-2xl text-sm font-bold text-[#77565e]"
       >
         커뮤니티에 공유
       </Link>

@@ -4,8 +4,12 @@ import { Text } from '@/components/ui/type';
 
 export function MyLocationSetting() {
   return (
-    <MyScreen title="위치기반 서비스 이용관리" backHref="/my/settings">
-      <Section tone="white" className="flex flex-col gap-3 p-4">
+    <MyScreen
+      title="위치기반 서비스 이용관리"
+      lead="가까운 병원과 상담 연결에 현재 위치가 쓰입니다."
+      backHref="/my/settings"
+    >
+      <Section tone="white" className="flex flex-col gap-3 border border-[#eadfd9] p-4">
         <Text size="caption">
           위치기반 서비스 이용 동의 내용이 여기에 표시됩니다. 실시간 상담과 병원 예약에 현재 위치가
           사용됩니다.

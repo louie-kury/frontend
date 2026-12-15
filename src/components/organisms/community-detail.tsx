@@ -28,7 +28,11 @@ import {
   loadCommunityComments,
   saveCommunityComment,
 } from '@/domains/board/interface/commentActions';
-import type { ReportSubmission, ReportTarget } from '@/domains/moderation/domain/report';
+import {
+  isReportId,
+  type ReportSubmission,
+  type ReportTarget,
+} from '@/domains/moderation/domain/report';
 import { loadReportReasons } from '@/domains/moderation/interface/actions';
 import { CommunityReportDrawer } from '@/components/molecules/community-report-drawer';
 import { BoardAuthorCard } from '@/components/molecules/board-author-card';
@@ -42,8 +46,6 @@ import { ProfileMark } from '@/components/atoms/profile-mark';
 import { BoardScreen } from '@/components/templates/board-screen';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { Text, textClass } from '@/components/ui/type';
-
-const reportUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function CommunityDetail({
   id,
@@ -132,11 +134,13 @@ export function CommunityDetail({
   const pressed = Boolean(likes[`post:${post.id}`]);
   const likeCount = post.likes + (pressed ? 1 : 0);
 
-  const canReportPost = Boolean(remote && !remote.mine && reportUuid.test(remote.id));
-  const authorMemberUuid = remote?.authorMemberUuid;
+  const canReportPost = Boolean(remote && !remote.mine && isReportId(remote.id));
+  const authorMemberUuid = remote?.authorMemberUuid ?? '';
+  const canReportAuthor = Boolean(!writer?.mine && isReportId(authorMemberUuid));
 
   function openReport(target: ReportTarget) {
     setMenu(false);
+    setAuthorOpen(false);
     setReport({
       target,
       reasons: hasApiSession ? loadReportReasons(target.targetType) : null,
@@ -520,6 +524,14 @@ export function CommunityDetail({
                 onReport={(targetId) =>
                   openReport({ targetType: 'COMMENT', targetId, label: '댓글 신고' })
                 }
+                onReportAuthor={(memberId) =>
+                  openReport({
+                    targetType: 'MEMBER',
+                    targetId: memberId,
+                    postUuid: post.id,
+                    label: '유저 신고',
+                  })
+                }
               />
             ))}
           </div>
@@ -563,7 +575,7 @@ export function CommunityDetail({
             >
               게시글 신고
             </button>
-            {authorMemberUuid && reportUuid.test(authorMemberUuid) ? (
+            {canReportAuthor ? (
               <button
                 type="button"
                 className={textClass({ size: 'body' })}
@@ -572,11 +584,11 @@ export function CommunityDetail({
                     targetType: 'MEMBER',
                     targetId: authorMemberUuid,
                     postUuid: post.id,
-                    label: '작성자 신고',
+                    label: '유저 신고',
                   })
                 }
               >
-                작성자 신고
+                유저 신고
               </button>
             ) : null}
           </div>
@@ -615,6 +627,17 @@ export function CommunityDetail({
           liked={Boolean(likes[`profile:${writer.id}`])}
           onLike={() => toggleBoardLike(`profile:${writer.id}`)}
           onPosts={() => setPostsOpen(true)}
+          onReport={
+            canReportAuthor
+              ? () =>
+                  openReport({
+                    targetType: 'MEMBER',
+                    targetId: authorMemberUuid,
+                    postUuid: post.id,
+                    label: '유저 신고',
+                  })
+              : undefined
+          }
         />
       </BottomDrawer>
       <BottomDrawer
@@ -685,6 +708,7 @@ function CommentBlock({
   onLike,
   onReply,
   onReport,
+  onReportAuthor,
 }: {
   comment: CommunityComment;
   replies: Record<string, CommentPage>;
@@ -696,6 +720,7 @@ function CommentBlock({
   onLike: (key: string) => void;
   onReply: (comment: CommunityComment) => void;
   onReport: (commentId: string) => void;
+  onReportAuthor: (memberId: string) => void;
 }) {
   const page = replies[comment.id];
   const replyCount =
@@ -744,9 +769,21 @@ function CommentBlock({
                 답글
               </button>
             ) : null}
-            {!comment.mine && !comment.deleted && reportUuid.test(comment.id) ? (
+            {!comment.mine && !comment.deleted && isReportId(comment.id) ? (
               <button type="button" onClick={() => onReport(comment.id)} className={quiet}>
-                신고
+                댓글 신고
+              </button>
+            ) : null}
+            {!comment.mine &&
+            !comment.deleted &&
+            comment.authorMemberUuid &&
+            isReportId(comment.authorMemberUuid) ? (
+              <button
+                type="button"
+                onClick={() => onReportAuthor(comment.authorMemberUuid ?? '')}
+                className={quiet}
+              >
+                유저 신고
               </button>
             ) : null}
           </div>
@@ -779,6 +816,7 @@ function CommentBlock({
               onLike={onLike}
               onReply={onReply}
               onReport={onReport}
+              onReportAuthor={onReportAuthor}
             />
           ))}
           {page.nextPage !== null ? (

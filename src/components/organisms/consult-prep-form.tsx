@@ -6,6 +6,7 @@ import { ConsultPendingProvider } from '@/components/atoms/consult-pending';
 import { pets as samplePets, type PetTheme } from '@/components/home/home-data';
 import { myPrimaryClass } from '@/components/atoms/my-field';
 import type { MyPet } from '@/domains/my/domain/catalog';
+import { petRegisterHref } from '@/domains/my/domain/petReturn';
 import { submitConsultPrep } from '@/domains/consult/interface/actions';
 import { consultPrepView, type ConsultDraft } from '@/domains/consult/domain/model';
 import { FullEmergencyMap } from '@/components/molecules/emergency-map';
@@ -46,11 +47,15 @@ export function ConsultPrepForm({
   notice,
   pets,
   signedOut,
+  departments,
+  symptomChoices,
 }: {
   draft: ConsultDraft;
   notice: boolean;
   pets: MyPet[];
   signedOut: boolean;
+  departments: string[];
+  symptomChoices: string[];
 }) {
   const [state, formAction, isPending] = useActionState(submitConsultPrep, consultPrepView(draft));
   const [profileOpen, setProfileOpen] = useState(false);
@@ -68,7 +73,10 @@ export function ConsultPrepForm({
     state.userLat != null && state.userLng != null
       ? { lat: state.userLat, lng: state.userLng }
       : null;
-  const ready = Boolean(state.department && state.criteria && state.symptoms);
+  const [memo, setMemo] = useState(draft.symptoms);
+  const symptomReady =
+    symptomChoices.length === 0 ? memo.trim().length > 0 : Boolean(state.symptoms);
+  const ready = symptomReady;
   const emergency = locating || state.urgency === 'emergency';
 
   function submitIntent(intent: string, fields?: Record<string, string>) {
@@ -165,10 +173,14 @@ export function ConsultPrepForm({
                     department={state.department}
                     criteria={state.criteria}
                     symptoms={state.symptoms}
+                    departments={departments}
+                    symptomChoices={symptomChoices}
+                    memo={memo}
                     fieldError={state.fieldError}
                     onDepartment={(value) => submitIntent(`set-department:${value}`)}
                     onCriteria={(value) => submitIntent(`set-criteria:${value}`)}
                     onSymptom={(value) => submitIntent(`set-symptoms:${value}`)}
+                    onMemo={setMemo}
                   />
                 )}
               </>
@@ -223,7 +235,7 @@ function PetRegisterGuide({ signedOut }: { signedOut: boolean }) {
           : '상담을 시작하려면 반려동물을 먼저 등록해 주세요.'}
       </Text>
       <Link
-        href={signedOut ? '/login?callbackUrl=%2Fconsult' : '/my/pets/new'}
+        href={signedOut ? '/login?callbackUrl=%2Fconsult' : petRegisterHref('/consult')}
         className={`${myPrimaryClass} mt-4`}
       >
         {signedOut ? '로그인' : '반려동물 등록'}

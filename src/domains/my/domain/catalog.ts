@@ -100,44 +100,44 @@ export const myMenuGroups = [
   {
     title: '나의 정보',
     items: [
-      { href: '/my/profile', label: '내 정보' },
-      { href: '/my/profile/edit', label: '내 정보 수정' },
-      { href: '/my/pets', label: '반려동물 관리' },
-      { href: '/my/points', label: '포인트' },
+      { href: '/my/profile', label: '내 정보', hint: '이름, 연락처, 공개 프로필' },
+      { href: '/my/profile/edit', label: '내 정보 수정', hint: '닉네임과 소개를 바꿉니다' },
+      { href: '/my/pets', label: '반려동물 관리', hint: '등록한 아이를 보거나 추가합니다' },
+      { href: '/my/points', label: '포인트', hint: '잔액, 충전, 사용 내역' },
     ],
   },
   {
     title: '상담과 예약',
     items: [
-      { href: '/find', label: '병원·수의사 찾기' },
-      { href: '/my/saved', label: '찜한 수의사/병원' },
-      { href: '/my/consults', label: '상담관리' },
-      { href: '/my/reservations', label: '내원예약관리' },
-      { href: '/my/reviews', label: '리뷰관리' },
+      { href: '/find', label: '병원·수의사 찾기', hint: '가까운 병원과 수의사' },
+      { href: '/my/saved', label: '찜한 수의사/병원', hint: '다시 보고 싶은 곳' },
+      { href: '/my/consults', label: '상담관리', hint: '끝난 상담과 다시 요청' },
+      { href: '/my/reservations', label: '내원예약관리', hint: '대기, 확정, 취소된 예약' },
+      { href: '/my/reviews', label: '리뷰관리', hint: '남길 리뷰와 작성한 리뷰' },
     ],
   },
   {
     title: '커뮤니티',
     items: [
-      { href: '/community', label: '커뮤니티' },
-      { href: '/notices', label: '공지사항' },
-      { href: '/my/posts', label: '내가 쓴 글' },
-      { href: '/my/likes', label: '관심 콘텐츠' },
-      { href: '/my/reports', label: '신고 내역' },
+      { href: '/community', label: '커뮤니티', hint: '다른 보호자의 이야기' },
+      { href: '/notices', label: '공지사항', hint: '서비스 안내' },
+      { href: '/my/posts', label: '내가 쓴 글', hint: '게시글, 댓글, 임시저장' },
+      { href: '/my/likes', label: '관심 콘텐츠', hint: '좋아요와 저장한 글' },
+      { href: '/my/reports', label: '신고 내역', hint: '접수한 신고의 처리 상태' },
     ],
   },
   {
     title: '고객센터',
     items: [
-      { href: '/my/inquiries', label: '1:1 문의' },
-      { href: '/my/faq', label: 'FAQ' },
-      { href: '/my/settings', label: '설정' },
+      { href: '/my/inquiries', label: '1:1 문의', hint: '남긴 질문과 답변' },
+      { href: '/my/faq', label: 'FAQ', hint: '자주 묻는 질문' },
+      { href: '/my/settings', label: '설정', hint: '계정, 알림, 약관' },
     ],
   },
 ] as const;
 
 export const myMenus = myMenuGroups.flatMap(
-  (group): readonly { href: string; label: string }[] => group.items,
+  (group): readonly { href: string; label: string; hint: string }[] => group.items,
 );
 
 export const pointCharges = [
@@ -535,25 +535,33 @@ export const settingsGroups = [
   {
     title: '계정',
     items: [
-      { href: '/my/settings/password', label: '비밀번호 재설정' },
-      { href: '/my/settings/notifications', label: '알림설정' },
-      { href: '/my/settings/login', label: '로그인 연동' },
-      { href: '/my/settings/withdraw', label: '회원탈퇴' },
+      {
+        href: '/my/settings/password',
+        label: '비밀번호 재설정',
+        hint: '현재 비밀번호를 확인한 뒤 바꿉니다',
+      },
+      { href: '/my/settings/notifications', label: '알림설정', hint: '예약, 글, 문의 알림' },
+      { href: '/my/settings/login', label: '로그인 연동', hint: '연결된 로그인 수단' },
+      { href: '/my/settings/withdraw', label: '회원탈퇴', hint: '계정과 기록을 삭제합니다' },
     ],
   },
   {
     title: '약관',
     items: [
-      { href: '/my/settings/terms', label: '이용약관' },
-      { href: '/my/settings/privacy', label: '개인정보 처리방침' },
-      { href: '/my/settings/paid', label: '유료이용약관' },
-      { href: '/my/settings/location', label: '위치기반 서비스 이용관리' },
+      { href: '/my/settings/terms', label: '이용약관', hint: '서비스 이용 조건' },
+      { href: '/my/settings/privacy', label: '개인정보 처리방침', hint: '정보를 다루는 기준' },
+      { href: '/my/settings/paid', label: '유료이용약관', hint: '결제와 포인트 조건' },
+      {
+        href: '/my/settings/location',
+        label: '위치기반 서비스 이용관리',
+        hint: '위치 정보 사용 여부',
+      },
     ],
   },
 ] as const;
 
 export const settingsItems = settingsGroups.flatMap(
-  (group): readonly { href: string; label: string }[] => group.items,
+  (group): readonly { href: string; label: string; hint: string }[] => group.items,
 );
 
 export const notificationItems = [

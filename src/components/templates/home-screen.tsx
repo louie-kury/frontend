@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import Link from '@/components/ui/app-link';
 import type { PetTheme } from '@/components/home/home-data';
+import { petRegisterHref } from '@/domains/my/domain/petReturn';
 import { CollapseOnScroll } from '@/components/atoms/collapse-on-scroll';
 import { CollapseOnWheel } from '@/components/atoms/collapse-on-wheel';
 import { HomeColumn } from '@/components/atoms/home-column';
@@ -70,7 +71,7 @@ function EmptyRegisteredPets() {
         </h1>
         <p className="text-sm leading-[1.45] text-white">반려동물을 등록해 주세요.</p>
         <Link
-          href="/my/pets/new"
+          href={petRegisterHref('/')}
           className="flex h-11 w-fit items-center rounded-xl bg-white/25 px-4 text-sm font-bold text-white"
         >
           반려동물 등록

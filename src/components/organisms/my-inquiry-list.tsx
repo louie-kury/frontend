@@ -5,6 +5,7 @@ import { FloatingWrite } from '@/components/molecules/floating-write';
 import { MyScreen } from '@/components/templates/my-screen';
 import { withQuery } from '@/lib/query';
 import { Section } from '@/components/ui/section';
+import { MyEmpty } from '@/components/molecules/my-empty';
 import { Text } from '@/components/ui/type';
 
 export function MyInquiryList({
@@ -19,6 +20,7 @@ export function MyInquiryList({
   return (
     <MyScreen
       title="1:1 문의"
+      lead="최근 1년 문의만 보이고, 임시저장은 3일간 남습니다."
       backHref="/my"
       notice={notice === 'saved' ? '문의를 등록했습니다.' : undefined}
       float={<FloatingWrite href="/my/inquiries/new" label="문의 등록" />}
@@ -35,7 +37,10 @@ export function MyInquiryList({
         ))}
       </div>
       {items.length === 0 ? (
-        <Text className="py-16 text-center">등록된 문의가 없습니다.</Text>
+        <MyEmpty
+          title="등록된 문의가 없습니다."
+          body="오른쪽 아래 문의 등록으로 질문을 남겨 주세요."
+        />
       ) : (
         items.map((item) => (
           <Link key={item.id} href={`/my/inquiries/${item.id}`}>
@@ -44,7 +49,12 @@ export function MyInquiryList({
                 <Text size="caption" tone="brand">
                   {item.category}
                 </Text>
-                <Text size="caption" tone="muted">
+                <Text
+                  as="span"
+                  size="caption"
+                  weight="bold"
+                  className="rounded-full bg-[#f7f1ee] px-2 py-0.5 text-[#77565e]"
+                >
                   {inquiryStatusLabel[item.status]}
                 </Text>
               </div>

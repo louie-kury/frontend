@@ -13,8 +13,9 @@ import {
   removePets,
   savePetChanges,
 } from '@/domains/my/application/profilePets';
-import type { PetDraft } from '@/domains/my/application/port';
+import type { PetDraft, PetVaccination, PetVaccinationDraft } from '@/domains/my/application/port';
 import { accountGateway, memberGateway, petGateway } from '@/domains/my/composition';
+import { petFormBack, petRegisteredPath } from '@/domains/my/domain/petReturn';
 import { readApiSession } from '@/lib/apiSession';
 import {
   saveProfileChanges,
@@ -94,6 +95,99 @@ export async function loadMyPetPage(petId: string) {
   return { ok: true as const, pet: result.pet, message: '' };
 }
 
+export async function loadPetVaccinations(petId: string) {
+  const session = await readApiSession();
+  if (!session) {
+    return {
+      ok: false as const,
+      vaccines: [],
+      records: [] as PetVaccination[],
+      message: '아이디로 로그인하면 예방접종을 불러옵니다.',
+    };
+  }
+  const [vaccines, records] = await Promise.all([
+    petGateway.listVaccineNames(session),
+    petGateway.listVaccinations(session, petId),
+  ]);
+  if (!vaccines.ok) {
+    return {
+      ok: false as const,
+      vaccines: [],
+      records: [] as PetVaccination[],
+      message: vaccines.message,
+    };
+  }
+  if (!records.ok) {
+    return {
+      ok: false as const,
+      vaccines: vaccines.vaccines,
+      records: [] as PetVaccination[],
+      message: records.message,
+    };
+  }
+  return { ok: true as const, vaccines: vaccines.vaccines, records: records.records, message: '' };
+}
+
+export async function savePetVaccination(formData: FormData) {
+  const petId = text(formData, 'petId');
+  const vaccineNameId = text(formData, 'vaccineNameId');
+  const vaccinatedOn = text(formData, 'vaccinatedOn');
+  const nextVaccinationOn = text(formData, 'nextVaccinationOn');
+  const hospitalName = text(formData, 'hospitalName');
+  const memo = text(formData, 'memo');
+  if (!petId || !vaccineNameId || !/^\d{4}-\d{2}-\d{2}$/.test(vaccinatedOn)) {
+    return {
+      ok: false as const,
+      records: [] as PetVaccination[],
+      message: '접종 이름과 접종일을 입력해 주세요.',
+    };
+  }
+  if (nextVaccinationOn && !/^\d{4}-\d{2}-\d{2}$/.test(nextVaccinationOn)) {
+    return {
+      ok: false as const,
+      records: [] as PetVaccination[],
+      message: '다음 접종일은 YYYY-MM-DD 형식이어야 합니다.',
+    };
+  }
+  if (hospitalName.length > 100 || memo.length > 300) {
+    return {
+      ok: false as const,
+      records: [] as PetVaccination[],
+      message: '병원명은 100자, 메모는 300자까지 입력할 수 있습니다.',
+    };
+  }
+  const session = await readApiSession();
+  if (!session) {
+    return {
+      ok: false as const,
+      records: [] as PetVaccination[],
+      message: '아이디로 로그인하면 예방접종을 등록할 수 있습니다.',
+    };
+  }
+  const draft: PetVaccinationDraft = {
+    vaccineNameId,
+    vaccinatedOn,
+    nextVaccinationOn: nextVaccinationOn || null,
+    hospitalName: hospitalName || null,
+    memo: memo || null,
+    requestKey: text(formData, 'requestKey') || undefined,
+  };
+  const saved = await petGateway.createVaccination(session, petId, draft);
+  if (!saved.ok) {
+    return { ok: false as const, records: [] as PetVaccination[], message: saved.message };
+  }
+  const listed = await petGateway.listVaccinations(session, petId);
+  revalidatePath(`/my/pets/${petId}`);
+  if (!listed.ok) {
+    return {
+      ok: true as const,
+      records: [] as PetVaccination[],
+      message: '예방접종을 등록했습니다. 목록을 다시 불러와 주세요.',
+    };
+  }
+  return { ok: true as const, records: listed.records, message: '예방접종을 등록했습니다.' };
+}
+
 export async function deleteMyPets(petIds: string[]) {
   const session = await readApiSession();
   if (!session) return { ok: false as const, message: '아이디로 로그인하면 삭제할 수 있습니다.' };
@@ -130,17 +224,18 @@ function petDraft(formData: FormData, name: string): PetDraft | null {
 export async function savePet(formData: FormData) {
   const id = text(formData, 'id');
   const name = text(formData, 'name');
-  const back = text(formData, 'back') || (id ? `/my/pets/${id}` : '/my/pets/new');
+  const returnTo = id ? null : text(formData, 'returnTo');
+  const formPath = text(formData, 'back') || (id ? `/my/pets/${id}` : '/my/pets/new');
   if (name.length < 2 || name.length > 8 || !/^[\p{Script=Hangul}a-zA-Z0-9]+$/u.test(name)) {
-    redirect(`${back}?error=name`);
+    redirect(petFormBack(formPath, returnTo, 'name'));
   }
   const draft = petDraft(formData, name);
   if (!draft || draft.weight == null) {
-    redirect(`${back}?error=required`);
+    redirect(petFormBack(formPath, returnTo, 'required'));
   }
   const session = await readApiSession();
   if (!session) {
-    redirect(`/login?callbackUrl=${encodeURIComponent(back)}`);
+    redirect(`/login?callbackUrl=${encodeURIComponent(petFormBack(formPath, returnTo))}`);
   }
   const saved = id
     ? await savePetChanges(petGateway, session, id, draft)
@@ -152,7 +247,8 @@ export async function savePet(formData: FormData) {
   if (id) revalidatePath(`/my/pets/${id}`);
   revalidatePath('/my');
   revalidatePath('/');
-  redirect('/my/pets?notice=saved');
+  revalidatePath('/consult');
+  redirect(id ? '/my/pets?notice=saved' : petRegisteredPath(returnTo));
 }
 
 export async function saveProfile(input: unknown): Promise<ProfileSaveResult> {
