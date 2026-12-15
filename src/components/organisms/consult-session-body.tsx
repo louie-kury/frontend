@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import { Building2, ChevronDown, MapPin, Phone } from 'lucide-react';
 import type { ConsultLive } from '@/domains/consult/domain/chat';
 import type { ConsultDraft } from '@/domains/consult/domain/model';
@@ -60,9 +61,42 @@ function useConsultEnded(roomId: string, initial: boolean) {
   return ended;
 }
 
+function usePartnerEnded(ended: boolean) {
+  const router = useRouter();
+  const selfEnded = useRef(false);
+  const [notice, setNotice] = useState(false);
+
+  useEffect(() => {
+    const form = document.getElementById('consult-session-form');
+    if (!form) return;
+    const mark = (event: Event) => {
+      const submitter = (event as SubmitEvent).submitter;
+      const intent =
+        submitter instanceof HTMLButtonElement || submitter instanceof HTMLInputElement
+          ? submitter.value
+          : '';
+      if (intent === 'confirm-end') selfEnded.current = true;
+    };
+    form.addEventListener('submit', mark);
+    return () => form.removeEventListener('submit', mark);
+  }, []);
+
+  useEffect(() => {
+    if (!ended || selfEnded.current) return;
+    setNotice(true);
+    const timer = window.setTimeout(() => {
+      router.replace('/consult/done');
+    }, 1400);
+    return () => window.clearTimeout(timer);
+  }, [ended, router]);
+
+  return notice;
+}
+
 export function ConsultSessionBody({ state, live }: { state: ConsultDraft; live: ConsultLive }) {
   const elapsed = useSessionClock(live.openedAt);
   const ended = useConsultEnded(live.roomId, live.ended);
+  const partnerEnded = usePartnerEnded(ended);
   const vet = sessionVet(live);
   const [micOn, setMicOn] = useState(true);
   const [videoOn, setVideoOn] = useState(true);
@@ -77,11 +111,17 @@ export function ConsultSessionBody({ state, live }: { state: ConsultDraft; live:
   const fullscreen = state.method === 'video' && expanded;
 
   if (ended || state.method === 'chat') {
-    return <ChatDesk state={state} elapsed={elapsed} live={live} ended={ended} />;
+    return (
+      <>
+        <ChatDesk state={state} elapsed={elapsed} live={live} ended={ended} />
+        {partnerEnded ? <PartnerEndedNotice /> : null}
+      </>
+    );
   }
 
   return (
     <>
+      {partnerEnded ? <PartnerEndedNotice /> : null}
       <ScreenScroll className="gap-2 px-5 pt-2 pb-3">
         <div className="sticky top-0 z-10 bg-[#faf6f2] pb-1">
           <ConsultMethodSwitch method={state.method} />
@@ -406,6 +446,20 @@ function VetFacts({
           {vet.phone}
         </Text>
       ) : null}
+    </div>
+  );
+}
+
+function PartnerEndedNotice() {
+  return (
+    <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#1c1416]/75 px-6">
+      <p
+        role="status"
+        aria-live="assertive"
+        className="w-full max-w-[342px] rounded-[28px] bg-white p-5 text-base leading-6 font-bold text-[#352c32]"
+      >
+        수의사가 상담을 종료했습니다.
+      </p>
     </div>
   );
 }
