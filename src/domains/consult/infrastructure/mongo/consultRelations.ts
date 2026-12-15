@@ -28,6 +28,10 @@ type RatingDoc = {
 const globalMongo = globalThis as typeof globalThis & { consultRelationsMongo?: MongoClient };
 const indexes = { ready: null as Promise<void> | null };
 
+function usesTls(url: string) {
+  return url.startsWith('mongodb+srv://') || /(?:^|[?&])(?:tls|ssl)=true(?:&|$)/i.test(url);
+}
+
 function mongo() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL');
@@ -36,7 +40,7 @@ function mongo() {
       serverSelectionTimeoutMS: 8000,
       autoSelectFamily: false,
       family: 4,
-      tls: true,
+      tls: usesTls(url),
     });
   }
   return globalMongo.consultRelationsMongo;

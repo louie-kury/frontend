@@ -39,6 +39,10 @@ export type StoredChatMessage = {
   createdAt: Date;
 };
 
+function usesTls(url: string) {
+  return url.startsWith('mongodb+srv://') || /(?:^|[?&])(?:tls|ssl)=true(?:&|$)/i.test(url);
+}
+
 function client() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL');
@@ -47,7 +51,7 @@ function client() {
       serverSelectionTimeoutMS: 8000,
       autoSelectFamily: false,
       family: 4,
-      tls: true,
+      tls: usesTls(url),
     });
   }
   return globalMongo.consultRoomMongo;
