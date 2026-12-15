@@ -1,5 +1,4 @@
-import { readConsultDraft } from '@/domains/consult/application/consultService';
-import { watchMatchRequest } from '@/domains/consult/infrastructure/prisma/matchStore';
+import { readConsultDraft, readConsultMatch } from '@/domains/consult/application/consultService';
 import { connection } from 'next/server';
 
 export async function GET(request: Request, context: { params: Promise<{ requestUuid: string }> }) {
@@ -34,17 +33,43 @@ export async function GET(request: Request, context: { params: Promise<{ request
       };
       const ping = setInterval(() => write(': ping\n\n'), 15000);
       request.signal.addEventListener('abort', finish, { once: true });
-      void watchMatchRequest(requestUuid, request.signal, (match) => {
-        if (!match) {
-          write(
-            `data: ${JSON.stringify({ status: 'failed', message: '매칭 요청이 없습니다.' })}\n\n`,
+      const pause = (ms: number) =>
+        new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, ms);
+          request.signal.addEventListener(
+            'abort',
+            () => {
+              clearTimeout(timer);
+              resolve();
+            },
+            { once: true },
           );
-          finish();
-          return;
+        });
+      void (async () => {
+        let missing = 0;
+        while (!closed && !request.signal.aborted) {
+          const match = await readConsultMatch(requestUuid);
+          if (!match) {
+            missing += 1;
+            if (missing >= 3) {
+              write(
+                `data: ${JSON.stringify({ status: 'failed', message: '매칭 요청이 없습니다.' })}\n\n`,
+              );
+              finish();
+              return;
+            }
+            await pause(2000);
+            continue;
+          }
+          missing = 0;
+          write(`data: ${JSON.stringify(match)}\n\n`);
+          if (match.status !== 'waiting') {
+            finish();
+            return;
+          }
+          await pause(2000);
         }
-        write(`data: ${JSON.stringify(match)}\n\n`);
-        if (match.status !== 'waiting') finish();
-      }).catch(() => {
+      })().catch(() => {
         write(
           `data: ${JSON.stringify({ status: 'failed', message: '매칭 상태를 확인하지 못했습니다.' })}\n\n`,
         );

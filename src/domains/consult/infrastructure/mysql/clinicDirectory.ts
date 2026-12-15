@@ -31,6 +31,7 @@ export async function listAvailableVets(method = '') {
     password: process.env.MYSQL_PASSWORD || '',
     database: 'svc_clinic',
     allowPublicKeyRetrieval: true,
+    connectTimeout: 2000,
   });
   try {
     const [rows] = await connection.query(

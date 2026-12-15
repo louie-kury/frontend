@@ -92,15 +92,30 @@ export function CommunityDetailSkeleton() {
 
 export function CommunityComposerSkeleton({ title }: { title: string }) {
   return (
-    <BoardScreen title={title} backHref="/community" tabPath="/community">
+    <BoardScreen
+      title={title}
+      backHref="/community"
+      tabPath="/community"
+      footer={<Skeleton className="h-[58px] w-full rounded-xl" />}
+    >
       <FeedStatus label="작성 화면을 불러오는 중">
-        <FieldSkeleton />
-        <FieldSkeleton />
+        <FieldSkeleton label="w-20" />
+        <FieldSkeleton label="w-12" />
         <div className="flex flex-col gap-1">
           <Skeleton className="h-[22px] w-12" />
-          <Skeleton className="min-h-40 w-full rounded-2xl" />
+          <div className="overflow-hidden rounded-xl border border-[#e6d8d2] bg-white">
+            <div className="flex gap-1 border-b border-[#efe4dc] px-2 py-2">
+              {['굵게', '기울임', '목록', '번호', '취소', '다시'].map((name) => (
+                <Skeleton key={name} className="size-8 rounded-lg" />
+              ))}
+            </div>
+            <Skeleton className="h-40 w-full rounded-none" />
+          </div>
         </div>
-        <Skeleton className="h-16 w-full rounded-2xl" />
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-[22px] w-20" />
+          <Skeleton className="h-[76px] w-full rounded-2xl" />
+        </div>
       </FeedStatus>
     </BoardScreen>
   );
@@ -165,10 +180,10 @@ function CommentSkeleton() {
   );
 }
 
-function FieldSkeleton() {
+function FieldSkeleton({ label = 'w-16' }: { label?: string }) {
   return (
     <div className="flex flex-col gap-1">
-      <Skeleton className="h-[22px] w-16" />
+      <Skeleton className={`h-[22px] ${label}`} />
       <Skeleton className="h-14 w-full rounded-2xl" />
     </div>
   );

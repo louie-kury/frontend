@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useMemo, useState, useTransition } from 'react';
+import { MoreHorizontal } from 'lucide-react';
 import Link from '@/components/ui/app-link';
 import { useRouter } from 'next/navigation';
 import { communityFeedPlaceholder, type BoardPost } from '@/domains/board/domain/catalog';
@@ -231,9 +232,9 @@ export function CommunityList({
                           type="button"
                           aria-label="더보기"
                           onClick={() => setMenuId(post.id)}
-                          className="shrink-0 text-xs leading-[18px] text-[#8d7266]"
+                          className="flex size-9 shrink-0 items-center justify-center rounded-full text-[#8d7266]"
                         >
-                          더보기
+                          <MoreHorizontal size={20} aria-hidden />
                         </button>
                       ) : null}
                     </div>

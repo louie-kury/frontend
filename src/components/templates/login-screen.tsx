@@ -28,6 +28,15 @@ export function LoginScreen() {
         <SessionReplacedNotice />
         <LoginErrorNotice />
         <LoginForm />
+        <div className="mt-4 flex items-center justify-center gap-3 text-sm text-[#8d7266]">
+          <Link href="/find-id" className="font-medium text-[#4e3b3d]">
+            아이디 찾기
+          </Link>
+          <span aria-hidden="true">|</span>
+          <Link href="/find-password" className="font-medium text-[#4e3b3d]">
+            비밀번호 찾기
+          </Link>
+        </div>
         <div className="my-6 flex items-center gap-3 text-xs text-[#8d7266]">
           <span className="h-px flex-1 bg-[#e6d8d2]" />
           또는

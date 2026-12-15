@@ -31,6 +31,9 @@ function LiveRouteSkeleton() {
 function SkeletonView({ pathname }: { pathname: string }) {
   if (pathname.startsWith('/community')) return <CommunityRouteSkeleton pathname={pathname} />;
   if (pathname.startsWith('/auth/continue')) return <ContinueSkeleton />;
+  if (pathname === '/find-id' || pathname.startsWith('/find-password')) {
+    return <AuthFormSkeleton label="계정 찾기 화면을 불러오는 중입니다." />;
+  }
   if (pathname === '/signup') return <AuthFormSkeleton label="가입 화면을 불러오는 중입니다." />;
   if (pathname === '/login' || pathname.startsWith('/auth')) {
     return <AuthFormSkeleton />;

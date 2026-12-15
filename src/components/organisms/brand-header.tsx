@@ -1,29 +1,17 @@
 'use client';
 
-import { useState, useTransition } from 'react';
 import Link from '@/components/ui/app-link';
 import { Bell } from 'lucide-react';
-import { leaveSignedInSession } from '@/components/auth/leave-session';
-import { IconImage } from '@/components/atoms/icon-image';
-import { LogoutConfirm } from '@/components/molecules/logout-confirm';
+import { UserProfileButton } from '@/components/molecules/user-profile-button';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useNotifications } from '@/components/providers/NotificationProvider';
 
 export function BrandHeader({ tone = 'light' }: { tone?: 'light' | 'dark' }) {
-  const { isLoggedIn, clearSession } = useAuth();
+  const { isLoggedIn } = useAuth();
   const { unreadCount } = useNotifications();
-  const [confirming, setConfirming] = useState(false);
-  const [loggingOut, startLogout] = useTransition();
   const text = tone === 'light' ? 'text-white' : 'text-[#4e3b3d]';
   const caption = tone === 'light' ? 'text-[#edf4f0]' : 'text-[#7d6969]';
   const loginClass = tone === 'light' ? 'bg-white/25 text-white' : 'bg-[#4e3b3d] text-white';
-
-  function logout() {
-    startLogout(async () => {
-      clearSession();
-      await leaveSignedInSession();
-    });
-  }
 
   return (
     <div className="flex h-10 items-center gap-3 px-6">
@@ -53,25 +41,7 @@ export function BrandHeader({ tone = 'light' }: { tone?: 'light' | 'dark' }) {
           ) : null}
         </Link>
       ) : null}
-      {isLoggedIn ? (
-        <button
-          type="button"
-          aria-label="로그아웃"
-          disabled={loggingOut}
-          onClick={() => setConfirming(true)}
-          className="flex size-8 shrink-0 items-center justify-center disabled:opacity-60"
-        >
-          <IconImage src="/home/icon-heart.png" alt="" size={28} />
-        </button>
-      ) : (
-        <IconImage src="/home/icon-heart.png" alt="" size={28} />
-      )}
-      <LogoutConfirm
-        open={confirming}
-        pending={loggingOut}
-        onCancel={() => setConfirming(false)}
-        onConfirm={logout}
-      />
+      <UserProfileButton />
     </div>
   );
 }

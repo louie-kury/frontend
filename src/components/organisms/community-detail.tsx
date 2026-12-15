@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState, useTransition } from 'react';
+import { MoreHorizontal } from 'lucide-react';
 import Link from '@/components/ui/app-link';
 import { useRouter } from 'next/navigation';
 import {
@@ -385,9 +386,9 @@ export function CommunityDetail({
               type="button"
               aria-label="더보기"
               onClick={() => setMenu(true)}
-              className="shrink-0 text-xs leading-[18px] text-[#8d7266]"
+              className="flex size-9 shrink-0 items-center justify-center rounded-full text-[#8d7266]"
             >
-              더보기
+              <MoreHorizontal size={20} aria-hidden />
             </button>
           ) : null}
         </div>

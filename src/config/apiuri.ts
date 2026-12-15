@@ -7,6 +7,10 @@ export const matchApiUrl = {
     nicknameCheck: '/auth-service/api/auth/signup/nickname/check',
     emailCode: '/auth-service/api/auth/signup/email/code',
     emailVerify: '/auth-service/api/auth/signup/email/verify',
+    findLoginId: '/auth-service/api/auth/find-login-id',
+    passwordResetCode: '/auth-service/api/auth/password-reset/code',
+    passwordResetVerify: '/auth-service/api/auth/password-reset/verify',
+    passwordResetConfirm: '/auth-service/api/auth/password-reset/confirm',
     getUserData: '/auth-service/api/auth/me',
     account: '/auth-service/api/auth/accounts/me',
     bffSessions: '/auth-service/api/auth/bff-sessions',
@@ -15,6 +19,10 @@ export const matchApiUrl = {
   },
   matching: {
     consultations: '/matching-service/api/consultations',
+    consultationStatus: (requestId: string) =>
+      `/matching-service/api/consultations/${encodeURIComponent(requestId)}/matching`,
+    consultationCancel: (requestId: string) =>
+      `/matching-service/api/consultations/${encodeURIComponent(requestId)}/cancellation`,
     medicalSubjects: '/matching-service/api/medical-subjects',
   },
   board: {

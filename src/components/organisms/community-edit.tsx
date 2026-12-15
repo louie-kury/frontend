@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useFormStatus } from 'react-dom';
 import { updateCommunityPost } from '@/domains/board/interface/actions';
 import type { CommunityPostView } from '@/domains/board/domain/feed';
 import { BoardEditor } from '@/components/molecules/board-editor';
@@ -8,8 +9,8 @@ import { BoardTitleField } from '@/components/molecules/board-title-field';
 import { BoardImagePicker } from '@/components/molecules/board-image-picker';
 import { MyConfirm } from '@/components/molecules/my-confirm';
 import { BoardScreen } from '@/components/templates/board-screen';
-import { ScreenForm } from '@/components/ui/screen';
-import { Text, textClass } from '@/components/ui/type';
+import { primaryActionClass } from '@/components/ui/action-button';
+import { Text } from '@/components/ui/type';
 
 const editErrors: Record<string, string> = {
   media:
@@ -35,18 +36,11 @@ export function CommunityEdit({ post, error }: { post: CommunityPostView | null;
     <BoardScreen
       title="커뮤니티 글 수정"
       backHref={`/community/${post.id}`}
-      action={
-        <button
-          type="button"
-          disabled={!ready}
-          onClick={() => setConfirm(true)}
-          className={`px-1 disabled:text-[#cfc4c0] ${textClass({ size: 'body', weight: 'medium' })}`}
-        >
-          완료
-        </button>
-      }
+      formId="community-edit-form"
+      formAction={updateCommunityPost}
+      footer={<CommunityEditSubmit ready={ready} onEdit={() => setConfirm(true)} />}
     >
-      <ScreenForm id="community-edit-form" action={updateCommunityPost} className="gap-3">
+      <div className="flex flex-col gap-3">
         <input type="hidden" name="id" value={post.id} />
         <BoardTitleField value={title} onChange={setTitle} />
         {post.category ? (
@@ -62,7 +56,7 @@ export function CommunityEdit({ post, error }: { post: CommunityPostView | null;
           </Text>
         ) : null}
         <button type="submit" className="hidden" />
-      </ScreenForm>
+      </div>
       <MyConfirm
         open={confirm}
         title="해당 글을 수정하시겠습니까?"
@@ -70,11 +64,32 @@ export function CommunityEdit({ post, error }: { post: CommunityPostView | null;
         cancelLabel="취소"
         onCancel={() => setConfirm(false)}
         onConfirm={() => {
+          setConfirm(false);
           document
             .querySelector<HTMLButtonElement>('#community-edit-form button[type="submit"]')
             ?.click();
         }}
       />
     </BoardScreen>
+  );
+}
+
+function CommunityEditSubmit({ ready, onEdit }: { ready: boolean; onEdit: () => void }) {
+  const { pending } = useFormStatus();
+  return (
+    <>
+      <p className="sr-only" role="status">
+        {pending ? '수정 내용을 서버로 보내는 중입니다.' : ''}
+      </p>
+      <button
+        type="button"
+        disabled={!ready || pending}
+        aria-busy={pending}
+        onClick={onEdit}
+        className={primaryActionClass}
+      >
+        {pending ? '수정 중' : '수정하기'}
+      </button>
+    </>
   );
 }

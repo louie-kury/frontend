@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState, useTransition } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useTransition } from 'react';
+import { createPortal } from 'react-dom';
 import Link from '@/components/ui/app-link';
 import { leaveSignedInSession } from '@/components/auth/leave-session';
 import { Bell, ChevronRight, LogOut, MapPin, MessageCircle, Pencil, UserRound } from 'lucide-react';
@@ -17,12 +18,39 @@ const menu = [
   { href: '/notices', label: '공지사항', icon: Bell },
 ];
 
+type MenuAnchor = { top: number; right: number };
+
+function menuAnchor(button: HTMLButtonElement | null): MenuAnchor | null {
+  const screen = document.getElementById('app-screen');
+  if (!screen || !button) return null;
+  const screenRect = screen.getBoundingClientRect();
+  const buttonRect = button.getBoundingClientRect();
+  return {
+    top: buttonRect.bottom - screenRect.top + 8,
+    right: screenRect.right - buttonRect.right,
+  };
+}
+
 export function UserProfileButton() {
   const { user, clearSession } = useAuth();
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [loggingOut, startLogout] = useTransition();
   const label = user ? `${user.name} 회원 정보` : '회원 정보';
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => setAnchor(menuAnchor(buttonRef.current));
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) {
@@ -44,62 +72,76 @@ export function UserProfileButton() {
     });
   }
 
+  const screen =
+    open && typeof document !== 'undefined' ? document.getElementById('app-screen') : null;
+  const menuLayer = open ? (
+    <>
+      <button
+        type="button"
+        aria-label="회원 정보 닫기"
+        className={`${screen ? 'absolute' : 'fixed'} inset-0 z-40 cursor-default`}
+        onClick={() => setOpen(false)}
+      />
+      <div
+        role="menu"
+        className="absolute z-50 w-[272px] overflow-y-auto rounded-[22px] border border-[#e6d8d2] bg-[#fffcf9] shadow-[0_18px_40px_rgba(78,59,61,0.16)]"
+        style={
+          anchor
+            ? {
+                top: anchor.top,
+                right: anchor.right,
+                maxHeight: `calc(100% - ${anchor.top}px - 8px)`,
+              }
+            : { top: 48, right: 0 }
+        }
+      >
+        {user ? (
+          <ProfileDetail user={user} onNavigate={() => setOpen(false)} />
+        ) : (
+          <SignedOutDetail onNavigate={() => setOpen(false)} />
+        )}
+        <div className="border-t border-[#efe4dc] p-2">
+          {user ? (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => setConfirming(true)}
+              className="flex h-11 w-full items-center gap-2.5 rounded-2xl px-2.5 text-sm font-bold text-[#b14040] hover:bg-[#f8ece8]"
+            >
+              <span className="flex size-8 items-center justify-center rounded-xl bg-[#f8ece8]">
+                <LogOut aria-hidden size={16} />
+              </span>
+              로그아웃
+            </button>
+          ) : (
+            <Link
+              href="/login"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex h-11 items-center justify-center rounded-2xl bg-[#4e3b3d] text-sm font-bold text-white"
+            >
+              로그인
+            </Link>
+          )}
+        </div>
+      </div>
+    </>
+  ) : null;
+
   return (
     <div className="relative flex justify-center">
-      {open ? (
-        <button
-          type="button"
-          aria-label="회원 정보 닫기"
-          className="fixed inset-0 z-20 cursor-default"
-          onClick={() => setOpen(false)}
-        />
-      ) : null}
       <button
+        ref={buttonRef}
         type="button"
         aria-label={label}
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={() => setOpen((current) => !current)}
-        className="relative z-30 flex size-9 items-center justify-center overflow-hidden rounded-full bg-white ring-2 ring-white"
+        className="relative z-30 flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white ring-2 ring-white"
       >
         <ProfilePhoto user={user} size={36} />
       </button>
-      {open ? (
-        <div
-          role="menu"
-          className="absolute top-12 right-0 z-30 w-[272px] overflow-hidden rounded-[22px] border border-[#e6d8d2] bg-[#fffcf9] shadow-[0_18px_40px_rgba(78,59,61,0.16)]"
-        >
-          {user ? (
-            <ProfileDetail user={user} onNavigate={() => setOpen(false)} />
-          ) : (
-            <SignedOutDetail onNavigate={() => setOpen(false)} />
-          )}
-          <div className="border-t border-[#efe4dc] p-2">
-            {user ? (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => setConfirming(true)}
-                className="flex h-11 w-full items-center gap-2.5 rounded-2xl px-2.5 text-sm font-bold text-[#b14040] hover:bg-[#f8ece8]"
-              >
-                <span className="flex size-8 items-center justify-center rounded-xl bg-[#f8ece8]">
-                  <LogOut aria-hidden size={16} />
-                </span>
-                로그아웃
-              </button>
-            ) : (
-              <Link
-                href="/login"
-                role="menuitem"
-                onClick={() => setOpen(false)}
-                className="flex h-11 items-center justify-center rounded-2xl bg-[#4e3b3d] text-sm font-bold text-white"
-              >
-                로그인
-              </Link>
-            )}
-          </div>
-        </div>
-      ) : null}
+      {menuLayer && screen ? createPortal(menuLayer, screen) : menuLayer}
       <LogoutConfirm
         open={confirming}
         pending={loggingOut}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { MoreHorizontal } from 'lucide-react';
 import Link from '@/components/ui/app-link';
 import type { BoardPet, BoardShare } from '@/domains/board/domain/catalog';
 import { AuthorLine } from '@/components/atoms/author-line';
@@ -68,9 +69,9 @@ export function BoardPostCard({
             type="button"
             aria-label="더보기"
             onClick={onMore}
-            className={`shrink-0 px-1 ${quiet}`}
+            className="flex size-9 shrink-0 items-center justify-center rounded-full text-[#8d7266]"
           >
-            더보기
+            <MoreHorizontal size={20} aria-hidden />
           </button>
         ) : null}
       </div>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useFormStatus } from 'react-dom';
 import { draftPost } from '@/domains/board/domain/catalog';
 import type { BoardCategoryView } from '@/domains/board/domain/feed';
 import { saveCommunityPost } from '@/domains/board/interface/actions';
@@ -11,9 +12,8 @@ import { BoardImagePicker } from '@/components/molecules/board-image-picker';
 import { BottomDrawer } from '@/components/molecules/bottom-drawer';
 import { MyConfirm } from '@/components/molecules/my-confirm';
 import { BoardScreen } from '@/components/templates/board-screen';
-import { secondaryActionClass } from '@/components/ui/action-button';
-import { ScreenForm } from '@/components/ui/screen';
-import { Text, textClass } from '@/components/ui/type';
+import { primaryActionClass, secondaryActionClass } from '@/components/ui/action-button';
+import { Text } from '@/components/ui/type';
 
 const writeErrors: Record<string, string> = {
   required: '제목과 내용을 입력해 주세요.',
@@ -41,18 +41,11 @@ export function CommunityWrite({
     <BoardScreen
       title="커뮤니티 글쓰기"
       backHref="/community"
-      action={
-        <button
-          type="submit"
-          form="community-form"
-          disabled={!ready}
-          className={`px-1 disabled:text-[#cfc4c0] ${textClass({ size: 'body', weight: 'medium' })}`}
-        >
-          완료
-        </button>
-      }
+      formId="community-form"
+      formAction={saveCommunityPost}
+      footer={<CommunityWriteSubmit ready={ready} />}
     >
-      <ScreenForm id="community-form" action={saveCommunityPost} className="gap-3">
+      <div className="flex flex-col gap-3">
         <input type="hidden" name="category" value={category} />
         <BoardComposerFields category={categoryName} onPickCategory={() => setPicker(true)} />
         <BoardTitleField value={title} onChange={setTitle} />
@@ -73,7 +66,7 @@ export function CommunityWrite({
             {writeErrors[error] ?? '글을 등록하지 못했습니다.'}
           </Text>
         ) : null}
-      </ScreenForm>
+      </div>
       <BottomDrawer open={picker} title="카테고리" onClose={() => setPicker(false)}>
         {categories.map((item) => (
           <button
@@ -103,5 +96,24 @@ export function CommunityWrite({
         }}
       />
     </BoardScreen>
+  );
+}
+
+function CommunityWriteSubmit({ ready }: { ready: boolean }) {
+  const { pending } = useFormStatus();
+  return (
+    <>
+      <p className="sr-only" role="status">
+        {pending ? '글을 서버로 보내는 중입니다.' : ''}
+      </p>
+      <button
+        type="submit"
+        disabled={!ready || pending}
+        aria-busy={pending}
+        className={primaryActionClass}
+      >
+        {pending ? '등록 중' : '글쓰기'}
+      </button>
+    </>
   );
 }
