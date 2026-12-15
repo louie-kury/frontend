@@ -25,6 +25,8 @@ export const matchApiUrl = {
       `/matching-service/api/consultations/${encodeURIComponent(requestId)}/veterinarian`,
     consultationCancel: (requestId: string) =>
       `/matching-service/api/consultations/${encodeURIComponent(requestId)}/cancellation`,
+    consultationRelease: (requestId: string) =>
+      `/matching-service/api/consultations/${encodeURIComponent(requestId)}/assignment-release`,
     medicalSubjects: '/matching-service/api/medical-subjects',
     symptoms: '/matching-service/api/symptoms',
   },
