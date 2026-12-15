@@ -18,7 +18,13 @@ import { Text } from '@/components/ui/type';
 
 const cardClass = 'rounded-[22px] bg-white p-4 shadow-[0_2px_8px_-4px_rgba(78,59,61,0.18)]';
 
-export function FindHospitals({ query }: { query: Query }) {
+export function FindHospitals({
+  query,
+  bookmarkedIds = [],
+}: {
+  query: Query;
+  bookmarkedIds?: string[];
+}) {
   const region = findRegions.includes(query.region as (typeof findRegions)[number])
     ? (query.region as (typeof findRegions)[number])
     : '부산';
@@ -183,7 +189,11 @@ export function FindHospitals({ query }: { query: Query }) {
       ) : (
         <div className="flex flex-col gap-3">
           {items.map((item) => (
-            <FindHospitalCard key={item.id} hospital={item} />
+            <FindHospitalCard
+              key={item.id}
+              hospital={item}
+              saved={bookmarkedIds.includes(item.id)}
+            />
           ))}
         </div>
       )}
