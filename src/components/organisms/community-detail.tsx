@@ -1,7 +1,7 @@
 'use client';
 
-import { useRef, useState, useTransition } from 'react';
-import { MoreHorizontal } from 'lucide-react';
+import { useRef, useState, useTransition, type PointerEvent } from 'react';
+import { ChevronLeft, ChevronRight, MoreHorizontal } from 'lucide-react';
 import Link from '@/components/ui/app-link';
 import { useRouter } from 'next/navigation';
 import {
@@ -866,11 +866,67 @@ function resolvePost(id: string, shared?: ConsultShareDraft | null): BoardPost |
 }
 
 function FeedCarousel({ images, onOpen }: { images: string[]; onOpen: (src: string) => void }) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ pointerId: number; x: number; left: number; moved: boolean } | null>(null);
+  const suppressClick = useRef(false);
   const [index, setIndex] = useState(0);
+  const [dragging, setDragging] = useState(false);
+
+  function go(next: number) {
+    const element = scroller.current;
+    if (!element) return;
+    const clamped = Math.min(images.length - 1, Math.max(0, next));
+    element.scrollTo({ left: clamped * element.clientWidth, behavior: 'smooth' });
+  }
+
+  function onPointerDown(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType === 'touch' || images.length < 2 || event.button !== 0) return;
+    drag.current = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      left: event.currentTarget.scrollLeft,
+      moved: false,
+    };
+    setDragging(true);
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function onPointerMove(event: PointerEvent<HTMLDivElement>) {
+    const start = drag.current;
+    const element = scroller.current;
+    if (!start || !element || start.pointerId !== event.pointerId) return;
+    const delta = event.clientX - start.x;
+    if (Math.abs(delta) > 6) start.moved = true;
+    element.scrollLeft = start.left - delta;
+  }
+
+  function finishDrag(event: PointerEvent<HTMLDivElement>) {
+    const start = drag.current;
+    const element = scroller.current;
+    if (!start || start.pointerId !== event.pointerId) return;
+    drag.current = null;
+    setDragging(false);
+    if (!element || !start.moved) return;
+    suppressClick.current = true;
+    window.setTimeout(() => {
+      suppressClick.current = false;
+    }, 50);
+    const width = element.clientWidth || 1;
+    const next = Math.min(images.length - 1, Math.max(0, Math.round(element.scrollLeft / width)));
+    element.scrollTo({ left: next * width, behavior: 'smooth' });
+  }
+
   return (
-    <div className="relative">
+    <div className="relative min-w-0">
       <div
-        className="flex snap-x snap-mandatory scrollbar-none overflow-x-auto"
+        ref={scroller}
+        className={`flex w-full min-w-0 snap-x snap-mandatory scrollbar-none overflow-x-auto ${
+          images.length > 1 ? (dragging ? 'cursor-grabbing snap-none' : 'cursor-grab') : ''
+        }`}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={finishDrag}
+        onPointerCancel={finishDrag}
         onScroll={(event) => {
           const width = event.currentTarget.clientWidth || 1;
           setIndex(
@@ -886,7 +942,13 @@ function FeedCarousel({ images, onOpen }: { images: string[]; onOpen: (src: stri
             key={`${src}-${imageIndex}`}
             type="button"
             aria-label={`이미지 ${imageIndex + 1}`}
-            onClick={() => onOpen(src)}
+            onClick={() => {
+              if (suppressClick.current) {
+                suppressClick.current = false;
+                return;
+              }
+              onOpen(src);
+            }}
             className="w-full shrink-0 snap-center"
           >
             <FeedFrame src={src} />
@@ -895,6 +957,26 @@ function FeedCarousel({ images, onOpen }: { images: string[]; onOpen: (src: stri
       </div>
       {images.length > 1 ? (
         <>
+          {index > 0 ? (
+            <button
+              type="button"
+              aria-label="이전 이미지"
+              onClick={() => go(index - 1)}
+              className="absolute top-1/2 left-2 hidden size-8 -translate-y-1/2 items-center justify-center rounded-full bg-[#1c1416]/55 text-white pointer-fine:flex"
+            >
+              <ChevronLeft size={18} aria-hidden />
+            </button>
+          ) : null}
+          {index < images.length - 1 ? (
+            <button
+              type="button"
+              aria-label="다음 이미지"
+              onClick={() => go(index + 1)}
+              className="absolute top-1/2 right-2 hidden size-8 -translate-y-1/2 items-center justify-center rounded-full bg-[#1c1416]/55 text-white pointer-fine:flex"
+            >
+              <ChevronRight size={18} aria-hidden />
+            </button>
+          ) : null}
           <span className="pointer-events-none absolute top-3 right-3 rounded-full bg-[#1c1416]/55 px-2 py-0.5 text-xs leading-[18px] text-white">
             {index + 1}/{images.length}
           </span>
@@ -922,6 +1004,7 @@ function FeedFrame({ src }: { src: string }) {
       <img
         src={photo}
         alt=""
+        draggable={false}
         className="absolute inset-0 h-full w-full object-cover"
         onError={() => {
           if (photo !== communityFeedPlaceholder) setFailedSrc(src);

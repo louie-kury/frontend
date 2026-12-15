@@ -4,6 +4,7 @@ import {
   findHospitals,
   findRegions,
   hospitalSorts,
+  matchesRatingSearch,
 } from '@/domains/find/domain/catalog';
 import { EmergencyMap } from '@/components/molecules/emergency-map';
 import { FilterLink } from '@/components/molecules/filter-link';
@@ -43,13 +44,24 @@ export function FindHospitals({ query }: { query: Query }) {
   );
   const items = findHospitals
     .filter((item) => {
-      if (keyword && !`${item.name}${item.address}`.includes(keyword)) return false;
+      if (
+        keyword &&
+        !`${item.name}${item.address}`.includes(keyword) &&
+        !matchesRatingSearch(item.rating, keyword)
+      ) {
+        return false;
+      }
       if (query.night === '1' && !item.badges.includes('24시')) return false;
       if (query.park === '1' && !item.badges.some((badge) => badge.includes('주차'))) return false;
       if (district !== '전체' && !item.address.includes(district)) return false;
       return true;
     })
-    .sort((a, b) => (sort === '찜한순' ? b.likes - a.likes : 0));
+    .sort((a, b) => {
+      if (sort === '평점높은순') return Number(b.rating) - Number(a.rating);
+      if (sort === '평점낮은순') return Number(a.rating) - Number(b.rating);
+      if (sort === '찜한순') return b.likes - a.likes;
+      return 0;
+    });
 
   return (
     <BoardScreen title="병원 및 수의사 찾기" backHref="/my">
@@ -68,8 +80,8 @@ export function FindHospitals({ query }: { query: Query }) {
             <input
               name="q"
               defaultValue={keyword}
-              placeholder="병원 이름 또는 주소"
-              aria-label="병원 이름 또는 주소"
+              placeholder="병원 이름, 주소 또는 평점"
+              aria-label="병원 이름, 주소 또는 평점"
               className="h-11 min-w-0 flex-1 rounded-xl border-0 bg-[#faf6f2] px-3 text-[16px] text-[#4e3b3d] outline-none placeholder:text-[#8d7266]"
             />
             {Object.entries(state)

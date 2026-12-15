@@ -34,6 +34,7 @@ export function ConsultMatchingBody({
   const [stopOpen, setStopOpen] = useState(false);
   const [detail, setDetail] = useState(message);
   const [outcome, setOutcome] = useState(status);
+  const [attempt, setAttempt] = useState(0);
   const failed = outcome === 'failed';
 
   useEffect(() => {
@@ -49,15 +50,19 @@ export function ConsultMatchingBody({
     const source = new EventSource(
       `/api/matching/requests/${encodeURIComponent(requestUuid)}/wait`,
     );
+    let settled = false;
+    let closed = false;
     source.onmessage = (event) => {
       try {
         const body = JSON.parse(event.data) as { status?: string; message?: string };
         if (typeof body.message === 'string') setDetail(body.message);
         if (body.status === 'matched') {
+          settled = true;
           source.close();
           router.push('/consult/session');
         }
         if (body.status === 'failed') {
+          settled = true;
           source.close();
           setOutcome('failed');
         }
@@ -65,8 +70,17 @@ export function ConsultMatchingBody({
         source.close();
       }
     };
-    return () => source.close();
-  }, [requestUuid, router, status]);
+    source.onerror = () => {
+      if (settled || closed) return;
+      settled = true;
+      source.close();
+      window.setTimeout(() => setAttempt((value) => value + 1), 500);
+    };
+    return () => {
+      closed = true;
+      source.close();
+    };
+  }, [attempt, requestUuid, router, status]);
 
   return (
     <ConsultScreen

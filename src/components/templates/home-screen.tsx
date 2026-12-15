@@ -10,9 +10,18 @@ import { HomeColumn } from '@/components/atoms/home-column';
 import { BrandHeader } from '@/components/organisms/brand-header';
 import { BottomTabBar } from '@/components/organisms/bottom-tab-bar';
 import { HomeFeed } from '@/components/organisms/home-feed';
+import type { HomeFeed as HomeFeedData } from '@/domains/home/domain/feed';
 import { PetCarousel } from '@/components/organisms/pet-carousel';
 
-export function HomeScreen({ pets }: { pets: PetTheme[] | null }) {
+export function HomeScreen({
+  pets,
+  feed,
+  notice = '',
+}: {
+  pets: PetTheme[] | null;
+  feed: HomeFeedData;
+  notice?: string;
+}) {
   const own = pets ?? [];
   const [activePet, setActivePet] = useState(own[0]?.id ?? 'choco');
   // 등록된 아이가 없으면 상단은 등록 안내만 두고, 아래 홈 기능은 바로 쓸 수 있게 연다.
@@ -51,7 +60,7 @@ export function HomeScreen({ pets }: { pets: PetTheme[] | null }) {
           onCollapse={() => setHeroOpen(false)}
           className={`home-scroll relative z-0 scrollbar-none ${heroOpen ? 'h-0 min-h-0 shrink-0 overflow-hidden' : 'min-h-0 flex-1'}`}
         >
-          <HomeFeed />
+          <HomeFeed feed={feed} notice={notice} />
         </CollapseOnScroll>
       </HomeColumn>
       <BottomTabBar />

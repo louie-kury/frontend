@@ -1,6 +1,7 @@
 import Link from '@/components/ui/app-link';
 import { findHospital, vetsAt } from '@/domains/find/domain/catalog';
 import { ConfirmLink } from '@/components/molecules/confirm-link';
+import { HospitalPlace } from '@/components/molecules/hospital-place';
 import { BoardScreen } from '@/components/templates/board-screen';
 import { Text } from '@/components/ui/type';
 
@@ -51,6 +52,7 @@ export function FindHospitalDetail({ id }: { id: string }) {
         </div>
         <p className="text-sm leading-6 text-[#4e3b3d]">{hospital.intro}</p>
       </section>
+      <HospitalPlace hospital={hospital} />
       <section className="flex flex-col gap-2">
         <h2 className="px-1 text-sm font-bold text-[#4e3b3d]">진료 안내</h2>
         <dl

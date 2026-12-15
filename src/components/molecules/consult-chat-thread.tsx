@@ -351,6 +351,13 @@ function ChatBubbleView({
   read: boolean;
   vetName: string;
 }) {
+  if (message.from === 'system') {
+    return (
+      <p className="mx-auto my-2 rounded-full bg-white px-3 py-1 text-[11px] leading-4 text-[#796a70]">
+        {message.text}
+      </p>
+    );
+  }
   const mine = message.from === 'me';
   const time = showTime ? (
     <time className="shrink-0 text-[10px] leading-4 text-[#796a70]">{message.time}</time>

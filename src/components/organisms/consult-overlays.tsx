@@ -42,7 +42,7 @@ export function ConsultDoneBody({
   const pet = consultPet(state.petId, state.petName);
   const method = methodOptions.find((item) => item.id === state.method)?.label ?? '';
   const summary = [pet.name, method, state.department, state.symptoms].filter(Boolean).join(' · ');
-  const reviewed = state.rating > 0 && state.review.trim().length > 0;
+  const reviewed = state.reviewSaved;
   const doctor = shownVet(vet);
 
   return (
@@ -76,6 +76,9 @@ export function ConsultDoneBody({
                 {doctor.field}
               </Text>
             ) : null}
+            <Text size="caption" tone="brand" className="mt-0.5">
+              {state.vetScore == null ? '평점 없음' : `평점 ${state.vetScore.toFixed(1)}`}
+            </Text>
             {doctor.clinic ? (
               <Text size="caption" tone="muted" className="mt-1">
                 {doctor.clinic}
@@ -259,20 +262,25 @@ function ReviewFields({
 }) {
   const [length, setLength] = useState(review.length);
   const [ready, setReady] = useState(review.trim().length > 0);
+  const [score, setScore] = useState(rating);
 
   return (
     <Section as="div" tone="soft" className="flex flex-col gap-4 p-[22px]">
       <Heading>상담은 어떠셨나요?</Heading>
-      <div className="flex justify-center gap-1">
-        {[1, 2, 3, 4, 5].map((score) => (
+      <Text size="caption" tone="muted">
+        수의사 평점
+      </Text>
+      <input type="hidden" name="rating" value={String(score)} />
+      <div className="flex justify-center gap-1" role="group" aria-label="수의사 평점">
+        {[1, 2, 3, 4, 5].map((value) => (
           <button
-            key={score}
-            type="submit"
-            name="intent"
-            value={`set-rating:${score}`}
-            aria-label={`${score}점`}
+            key={value}
+            type="button"
+            aria-pressed={score === value}
+            aria-label={`${value}점`}
+            onClick={() => setScore(value)}
           >
-            <ConsultIcon name={score <= rating ? 'icon-star.svg' : 'icon-star-empty.svg'} alt="" />
+            <ConsultIcon name={value <= score ? 'icon-star.svg' : 'icon-star-empty.svg'} alt="" />
           </button>
         ))}
       </div>
@@ -302,7 +310,7 @@ function ReviewFields({
         </button>
         <ConsultSubmitButton
           intent="submit-review"
-          disabled={rating === 0 || !ready}
+          disabled={score === 0 || !ready}
           className={primarySplitClass}
         >
           등록

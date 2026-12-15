@@ -1,4 +1,5 @@
 import { matchApiUrl } from '@/config/apiuri';
+import { readAssignedClinic } from '@/domains/consult/infrastructure/mysql/clinicDirectory';
 import { readApiSession } from '@/lib/apiSession';
 import { springFetch } from '@/lib/fetchClients';
 
@@ -10,8 +11,11 @@ export type MatchedVeterinarian =
       state: 'matched';
       vetUuid: string;
       vetName: string;
+      specialty: string;
       hospitalUuid: string;
       hospitalName: string;
+      address: string;
+      phone: string;
     };
 
 type StatusBody = {
@@ -39,7 +43,7 @@ export async function loadMatchedVeterinarian(
   const headers = { Authorization: `Bearer ${session.token}` };
   const status = await springFetch.get<StatusBody>(
     matchApiUrl.matching.consultationStatus(requestUuid),
-    { headers, timeout: 8000 },
+    { headers, timeout: 2000 },
   );
   const state = status.success ? status.data?.status : '';
   if (!state) return null;
@@ -47,14 +51,20 @@ export async function loadMatchedVeterinarian(
   if (state !== 'MATCHED') return null;
   const vet = await springFetch.get<VeterinarianBody>(
     matchApiUrl.matching.consultationVeterinarian(requestUuid),
-    { headers, timeout: 8000 },
+    { headers, timeout: 2000 },
   );
   const body = vet.success ? vet.data : null;
+  const vetUuid = text(body?.veterinarianId) || text(status.data?.veterinarianId);
+  const hospitalUuid = text(body?.hospital?.hospitalId) || text(status.data?.hospitalId);
+  const clinic = await readAssignedClinic(vetUuid, hospitalUuid).catch(() => null);
   return {
     state: 'matched',
-    vetUuid: text(body?.veterinarianId) || text(status.data?.veterinarianId),
-    vetName: text(body?.name),
-    hospitalUuid: text(body?.hospital?.hospitalId) || text(status.data?.hospitalId),
-    hospitalName: text(body?.hospital?.name),
+    vetUuid,
+    vetName: text(body?.name) || clinic?.vetName || '',
+    specialty: clinic?.specialty || '',
+    hospitalUuid,
+    hospitalName: text(body?.hospital?.name) || clinic?.hospitalName || '',
+    address: clinic?.address || '',
+    phone: clinic?.phone || '',
   };
 }

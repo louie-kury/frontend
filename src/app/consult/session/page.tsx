@@ -19,9 +19,16 @@ async function ConsultSessionLoader() {
   if (!draft.requestUuid) {
     redirect('/consult');
   }
-  const live = await openConsultChat(draft).catch(() => ({
-    ...emptyConsultLive,
-    error: '상담 채팅 저장소에 연결하지 못했습니다.',
-  }));
+  const live = await openConsultChat(draft).catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : 'unknown';
+    console.error('consult session open failed', message);
+    return {
+      ...emptyConsultLive,
+      error:
+        error instanceof Error && error.message === '수의사 매칭을 기다리고 있습니다.'
+          ? error.message
+          : '상담 채팅 저장소에 연결하지 못했습니다.',
+    };
+  });
   return <ConsultSessionForm draft={draft} live={live} />;
 }
