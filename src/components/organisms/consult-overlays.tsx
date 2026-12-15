@@ -16,11 +16,34 @@ import { ScreenFooter, ScreenScroll } from '@/components/ui/screen';
 import { Heading, Text } from '@/components/ui/type';
 import { consultPet, matchedVet, methodOptions } from '@/domains/consult/domain/catalog';
 
-export function ConsultDoneBody({ state }: { state: ConsultDraft }) {
+export type ConsultVetCard = {
+  name: string;
+  field: string;
+  clinic: string;
+  address: string;
+};
+
+function shownVet(vet?: ConsultVetCard | null): ConsultVetCard {
+  return {
+    name: vet?.name || '수의사',
+    field: vet?.field || '',
+    clinic: vet?.clinic || '',
+    address: vet?.address || '',
+  };
+}
+
+export function ConsultDoneBody({
+  state,
+  vet,
+}: {
+  state: ConsultDraft;
+  vet?: ConsultVetCard | null;
+}) {
   const pet = consultPet(state.petId, state.petName);
   const method = methodOptions.find((item) => item.id === state.method)?.label ?? '';
   const summary = [pet.name, method, state.department, state.symptoms].filter(Boolean).join(' · ');
   const reviewed = state.rating > 0 && state.review.trim().length > 0;
+  const doctor = shownVet(vet);
 
   return (
     <>
@@ -47,16 +70,22 @@ export function ConsultDoneBody({ state }: { state: ConsultDraft }) {
             className="h-[84px] w-[72px] shrink-0 rounded-2xl object-cover object-[center_18%]"
           />
           <div className="min-w-0 flex-1 text-left">
-            <Text weight="bold">{matchedVet.name}</Text>
-            <Text size="caption" tone="brand" className="mt-0.5">
-              {matchedVet.field}
-            </Text>
-            <Text size="caption" tone="muted" className="mt-1">
-              {matchedVet.clinic}
-            </Text>
-            <Text size="caption" tone="muted">
-              {matchedVet.address}
-            </Text>
+            <Text weight="bold">{doctor.name}</Text>
+            {doctor.field ? (
+              <Text size="caption" tone="brand" className="mt-0.5">
+                {doctor.field}
+              </Text>
+            ) : null}
+            {doctor.clinic ? (
+              <Text size="caption" tone="muted" className="mt-1">
+                {doctor.clinic}
+              </Text>
+            ) : null}
+            {doctor.address ? (
+              <Text size="caption" tone="muted">
+                {doctor.address}
+              </Text>
+            ) : null}
           </div>
         </Section>
         {reviewed ? (
@@ -106,7 +135,13 @@ export function ConsultDoneBody({ state }: { state: ConsultDraft }) {
   );
 }
 
-export function ConsultOverlay({ state }: { state: ConsultDraft }) {
+export function ConsultOverlay({
+  state,
+  vet,
+}: {
+  state: ConsultDraft;
+  vet?: ConsultVetCard | null;
+}) {
   if (!state.overlay) {
     return null;
   }
@@ -130,8 +165,8 @@ export function ConsultOverlay({ state }: { state: ConsultDraft }) {
         ) : null}
         {state.overlay === 'extend' ? <ExtendModal /> : null}
         {state.overlay === 'review' ? <ReviewModal state={state} /> : null}
-        {state.overlay === 'reserve' ? <ReserveModal /> : null}
-        {state.overlay === 'reserved' ? <ReservedModal /> : null}
+        {state.overlay === 'reserve' ? <ReserveModal vet={vet} /> : null}
+        {state.overlay === 'reserved' ? <ReservedModal vet={vet} /> : null}
         {state.overlay === 'report' ? <ReportModal fieldError={state.fieldError} /> : null}
         {state.overlay === 'blocked' ? (
           <NotedModal
@@ -277,7 +312,8 @@ function ReviewFields({
   );
 }
 
-function ReserveModal() {
+function ReserveModal({ vet }: { vet?: ConsultVetCard | null }) {
+  const doctor = shownVet(vet);
   return (
     <Section as="div" tone="soft" className="flex flex-col gap-4 p-[22px]">
       <Image
@@ -290,14 +326,18 @@ function ReserveModal() {
       <div>
         <Heading>내원 예약</Heading>
         <Text weight="bold" className="mt-2">
-          {matchedVet.name}
+          {doctor.name}
         </Text>
-        <Text size="caption" tone="muted">
-          {matchedVet.clinic}
-        </Text>
-        <Text size="caption" tone="muted">
-          {matchedVet.address}
-        </Text>
+        {doctor.clinic ? (
+          <Text size="caption" tone="muted">
+            {doctor.clinic}
+          </Text>
+        ) : null}
+        {doctor.address ? (
+          <Text size="caption" tone="muted">
+            {doctor.address}
+          </Text>
+        ) : null}
       </div>
       <div className="flex gap-2">
         <button type="submit" name="intent" value="close" className={secondarySplitClass}>
@@ -311,16 +351,19 @@ function ReserveModal() {
   );
 }
 
-function ReservedModal() {
+function ReservedModal({ vet }: { vet?: ConsultVetCard | null }) {
+  const doctor = shownVet(vet);
   return (
     <Section as="div" tone="panel" className="flex flex-col items-center gap-2 p-6 text-center">
       <span className="mb-1 flex size-14 items-center justify-center rounded-full bg-[#f0e5e1] [&_img]:size-7">
         <ConsultIcon name="icon-check.svg" alt="" />
       </span>
       <Heading className="text-center">예약 요청을 보냈어요</Heading>
-      <Text size="caption" tone="muted">
-        {matchedVet.clinic}
-      </Text>
+      {doctor.clinic ? (
+        <Text size="caption" tone="muted">
+          {doctor.clinic}
+        </Text>
+      ) : null}
       <ConsultSubmitButton intent="close" className={`${primaryActionClass} mt-2`}>
         확인
       </ConsultSubmitButton>

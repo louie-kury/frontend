@@ -32,7 +32,15 @@ export function ConsultSessionForm({ draft, live }: { draft: ConsultDraft; live:
       >
         <ConsultSessionBody state={state} live={live} />
       </ConsultScreen>
-      <ConsultOverlay state={state} />
+      <ConsultOverlay
+        state={state}
+        vet={{
+          name: live.vetName,
+          field: live.vetField,
+          clinic: live.clinic,
+          address: live.clinicAddress,
+        }}
+      />
     </ScreenForm>
   );
 }

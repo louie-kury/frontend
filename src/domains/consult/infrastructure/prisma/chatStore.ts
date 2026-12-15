@@ -5,6 +5,7 @@ import { chooseMatchVet } from '@/domains/consult/domain/matchRanking';
 import { listAvailableVets } from '@/domains/consult/infrastructure/mysql/clinicDirectory';
 import { promoteQueuedMatches } from '@/domains/consult/infrastructure/prisma/matchStore';
 import { consultPrisma } from '@/domains/consult/infrastructure/prisma/client';
+import { loadMatchedVeterinarian } from '@/domains/consult/infrastructure/spring/matchedVeterinarian';
 
 const clock = new Intl.DateTimeFormat('ko-KR', {
   hour: 'numeric',
@@ -34,8 +35,81 @@ function viewMessage(message: StoredMessage): ConsultChatView {
   };
 }
 
-async function assignedVet(draft: ConsultDraft) {
+type VetAssignment = {
+  source: 'remote' | 'local';
+  vetUuid?: string;
+  vetName?: string;
+  vetSpecialty?: string;
+  hospitalUuid?: string;
+  hospitalName?: string;
+  hospitalAddress?: string;
+};
+
+function keptAssignment(match: {
+  vetUuid: string | null;
+  vetName: string | null;
+  vetSpecialty: string | null;
+  hospitalUuid: string | null;
+  hospitalName: string | null;
+  hospitalAddress: string | null;
+}): VetAssignment | null {
+  if (!match.vetUuid && !match.vetName) return null;
+  return {
+    source: 'local',
+    vetUuid: match.vetUuid ?? undefined,
+    vetName: match.vetName ?? undefined,
+    vetSpecialty: match.vetSpecialty ?? undefined,
+    hospitalUuid: match.hospitalUuid ?? undefined,
+    hospitalName: match.hospitalName ?? undefined,
+    hospitalAddress: match.hospitalAddress ?? undefined,
+  };
+}
+
+function vetFields(
+  existing: {
+    vetUuid: string | null;
+    vetName: string | null;
+    vetSpecialty: string | null;
+    hospitalUuid: string | null;
+    hospitalName: string | null;
+    hospitalAddress: string | null;
+  },
+  assigned: VetAssignment,
+) {
+  if (assigned.source !== 'remote' && (existing.vetUuid || existing.vetName)) return {};
+  const sameVet = Boolean(assigned.vetUuid) && assigned.vetUuid === existing.vetUuid;
+  const next: Record<string, string | null> = {
+    ...(assigned.vetUuid ? { vetUuid: assigned.vetUuid } : {}),
+    ...(assigned.vetName ? { vetName: assigned.vetName } : {}),
+    ...(assigned.hospitalUuid ? { hospitalUuid: assigned.hospitalUuid } : {}),
+    ...(assigned.hospitalName ? { hospitalName: assigned.hospitalName } : {}),
+    ...(assigned.vetSpecialty ? { vetSpecialty: assigned.vetSpecialty } : {}),
+    ...(assigned.hospitalAddress ? { hospitalAddress: assigned.hospitalAddress } : {}),
+    ...(assigned.source === 'remote' && !sameVet
+      ? {
+          vetSpecialty: assigned.vetSpecialty ?? null,
+          hospitalAddress: assigned.hospitalAddress ?? null,
+        }
+      : {}),
+  };
+  return Object.fromEntries(
+    Object.entries(next).filter(([key, value]) => value !== existing[key as keyof typeof existing]),
+  );
+}
+
+async function assignedVet(draft: ConsultDraft): Promise<VetAssignment | null> {
   if (draft.requestUuid) {
+    const remote = await loadMatchedVeterinarian(draft.requestUuid).catch(() => null);
+    if (remote?.state === 'pending') return null;
+    if (remote?.state === 'matched') {
+      return {
+        source: 'remote',
+        vetUuid: remote.vetUuid || undefined,
+        vetName: remote.vetName || undefined,
+        hospitalUuid: remote.hospitalUuid || undefined,
+        hospitalName: remote.hospitalName || undefined,
+      };
+    }
     const match = await consultPrisma.consultRoom.findUnique({
       where: { requestUuid: draft.requestUuid },
     });
@@ -46,16 +120,8 @@ async function assignedVet(draft: ConsultDraft) {
     ) {
       return null;
     }
-    if (match?.vetUuid) {
-      return {
-        vetUuid: match.vetUuid,
-        vetName: match.vetName ?? undefined,
-        vetSpecialty: match.vetSpecialty ?? undefined,
-        hospitalUuid: match.hospitalUuid ?? undefined,
-        hospitalName: match.hospitalName ?? undefined,
-        hospitalAddress: match.hospitalAddress ?? undefined,
-      };
-    }
+    const kept = match ? keptAssignment(match) : null;
+    if (kept) return kept;
   }
   try {
     const vets = await listAvailableVets(draft.method);
@@ -70,9 +136,10 @@ async function assignedVet(draft: ConsultDraft) {
       criteria: draft.criteria,
     });
     if (!match) {
-      return {};
+      return { source: 'local' };
     }
     return {
+      source: 'local',
       vetUuid: match.vetUuid,
       vetName: match.vetName,
       vetSpecialty: match.specialty,
@@ -81,7 +148,7 @@ async function assignedVet(draft: ConsultDraft) {
       hospitalAddress: match.address,
     };
   } catch {
-    return {};
+    return { source: 'local' };
   }
 }
 
@@ -97,16 +164,22 @@ export async function ensureConsultRoom(draft: ConsultDraft, accountId: string) 
   if (!assigned) {
     throw new Error('수의사 매칭을 기다리고 있습니다.');
   }
-  const profile = { petName, symptoms: draft.symptoms, ...assigned };
+  const { source: assignedSource, ...vet } = assigned;
+  const profile = { petName, symptoms: draft.symptoms, ...vet };
   if (existing) {
-    if (existing.status !== 'open') {
+    if (
+      existing.status === 'ended' ||
+      (existing.status !== 'open' && assignedSource !== 'remote')
+    ) {
       return existing;
     }
+    const placeholderPet = !existing.petName || existing.petName === '반려동물';
     const data = {
+      ...(assignedSource === 'remote' && existing.status !== 'open' ? { status: 'open' } : {}),
       ...(draft.method && existing.method !== draft.method ? { method: draft.method } : {}),
-      ...(existing.petName ? {} : { petName }),
-      ...(existing.symptoms ? {} : { symptoms: draft.symptoms }),
-      ...(existing.vetUuid ? {} : profile),
+      ...(placeholderPet && petName && petName !== '반려동물' ? { petName } : {}),
+      ...(!existing.symptoms && draft.symptoms ? { symptoms: draft.symptoms } : {}),
+      ...vetFields(existing, assigned),
     };
     if (Object.keys(data).length === 0) {
       return existing;
@@ -135,6 +208,27 @@ export async function ensureConsultRoom(draft: ConsultDraft, accountId: string) 
     }
     return raced;
   }
+}
+
+export async function readRoomVet(requestUuid: string) {
+  if (!requestUuid) return null;
+  const remote = await loadMatchedVeterinarian(requestUuid).catch(() => null);
+  if (remote?.state === 'matched' && (remote.vetName || remote.hospitalName)) {
+    return {
+      name: remote.vetName,
+      field: '',
+      clinic: remote.hospitalName,
+      address: '',
+    };
+  }
+  const room = await consultPrisma.consultRoom.findUnique({ where: { requestUuid } });
+  if (!room?.vetName && !room?.hospitalName) return null;
+  return {
+    name: room?.vetName ?? '',
+    field: room?.vetSpecialty ?? '',
+    clinic: room?.hospitalName ?? '',
+    address: room?.hospitalAddress ?? '',
+  };
 }
 
 export async function listRoomMessages(roomId: string) {

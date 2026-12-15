@@ -8,6 +8,7 @@ import {
   ensureConsultRoom,
   isConsultClosed,
   listRoomMessages,
+  readRoomVet,
 } from '@/domains/consult/infrastructure/prisma/chatStore';
 import { readApiSession } from '@/lib/apiSession';
 
@@ -72,6 +73,10 @@ export async function sendConsultChatLine(input: {
 
 export async function consultRoomIsClosed(requestUuid: string) {
   return isConsultClosed(requestUuid);
+}
+
+export async function readConsultVet(requestUuid: string) {
+  return readRoomVet(requestUuid);
 }
 
 export async function finishConsultChat() {
