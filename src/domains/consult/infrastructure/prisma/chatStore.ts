@@ -124,10 +124,7 @@ async function findRoom(requestUuid: string) {
 
 async function assignedVet(draft: ConsultDraft): Promise<VetAssignment | null> {
   if (draft.requestUuid) {
-    const remote = await Promise.race([
-      loadMatchedVeterinarian(draft.requestUuid).catch(() => null),
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
-    ]);
+    const remote = await loadMatchedVeterinarian(draft.requestUuid).catch(() => null);
     if (remote?.state === 'pending') return null;
     if (remote?.state === 'matched') {
       return {

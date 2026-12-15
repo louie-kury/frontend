@@ -119,8 +119,58 @@ function messageOf(doc: Document): StoredChatMessage {
   };
 }
 
+const roomIndex = { ready: null as Promise<void> | null };
+
+function rankRoom(doc: Document) {
+  return (text(doc.vetAccountId) ? 4 : 0) + (text(doc.vetUuid) ? 2 : 0) + (text(doc.vetName) ? 1 : 0);
+}
+
+async function collapseRequestRooms(requestUuid?: string) {
+  const collection = await rooms();
+  const filter = requestUuid ? { requestUuid } : {};
+  const docs = await collection.find(filter).toArray();
+  const groups = new Map<string, Document[]>();
+  for (const doc of docs) {
+    const key = text(doc.requestUuid);
+    if (!key || doc._id == null) continue;
+    const list = groups.get(key) ?? [];
+    list.push(doc);
+    groups.set(key, list);
+  }
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    const keeper = [...list].sort((left, right) => {
+      const score = rankRoom(right) - rankRoom(left);
+      if (score !== 0) return score;
+      const leftAt = left.openedAt instanceof Date ? left.openedAt.getTime() : 0;
+      const rightAt = right.openedAt instanceof Date ? right.openedAt.getTime() : 0;
+      return leftAt - rightAt;
+    })[0];
+    const extras = list.filter((doc) => String(doc._id) !== String(keeper._id));
+    const extraIds = extras.map((doc) => doc._id);
+    const messageStore = await messages();
+    await messageStore.updateMany(
+      { roomId: { $in: [...extraIds, ...extraIds.map((id) => String(id))] } },
+      { $set: { roomId: keeper._id } },
+    );
+    await collection.deleteMany({ _id: { $in: extraIds } });
+  }
+}
+
+function ensureRoomIndex() {
+  if (!roomIndex.ready) {
+    roomIndex.ready = collapseRequestRooms()
+      .then(() => rooms())
+      .then((collection) => collection.createIndex({ requestUuid: 1 }, { unique: true }))
+      .then(() => undefined)
+      .catch(() => undefined);
+  }
+  return roomIndex.ready;
+}
+
 export async function findConsultRoomByRequest(requestUuid: string) {
   if (!requestUuid) return null;
+  await collapseRequestRooms(requestUuid);
   const doc = await (await rooms()).findOne({ requestUuid });
   return doc ? roomOf(doc) : null;
 }
@@ -143,6 +193,51 @@ export async function createConsultRoom(
 ) {
   const now = new Date();
   const fields = Object.fromEntries(Object.entries(data).filter((entry) => entry[1] !== undefined));
+  await ensureRoomIndex();
+  if (data.requestUuid) {
+    const collection = await rooms();
+    try {
+      const saved = await collection.findOneAndUpdate(
+        { requestUuid: data.requestUuid },
+        {
+          $setOnInsert: {
+            ...fields,
+            declinedVetUuids: [],
+            openedAt: now,
+            updatedAt: now,
+          },
+        },
+        { upsert: true, returnDocument: 'after' },
+      );
+      const doc =
+        saved && typeof saved === 'object' && '_id' in saved
+          ? (saved as Document)
+          : (saved as { value?: Document } | null)?.value;
+      if (doc?._id) {
+        const room = roomOf(doc);
+        const fill: Record<string, string> = {};
+        for (const key of [
+          'vetUuid',
+          'vetAccountId',
+          'vetName',
+          'vetSpecialty',
+          'hospitalUuid',
+          'hospitalName',
+          'hospitalAddress',
+        ] as const) {
+          const value = data[key];
+          if (value && !room[key]) fill[key] = value;
+        }
+        if (Object.keys(fill).length === 0) return room;
+        await collection.updateOne({ _id: doc._id }, { $set: { ...fill, updatedAt: now } });
+        const next = await collection.findOne({ _id: doc._id });
+        return next ? roomOf(next) : room;
+      }
+    } catch {
+      const existing = await findConsultRoomByRequest(data.requestUuid);
+      if (existing) return existing;
+    }
+  }
   const result = await (
     await rooms()
   ).insertOne({

@@ -3,6 +3,7 @@ import { loadMatchedVeterinarian } from '@/domains/consult/infrastructure/spring
 import type { ConsultLive } from '@/domains/consult/domain/chat';
 import { emptyConsultLive } from '@/domains/consult/domain/chat';
 import type { ConsultDraft } from '@/domains/consult/domain/model';
+import { findConsultRoomById } from '@/domains/consult/infrastructure/mongo/consultRooms';
 import {
   addRoomMessage,
   closeConsultRoom,
@@ -67,8 +68,14 @@ export async function openConsultChat(draft: ConsultDraft): Promise<ConsultLive>
 export async function readConsultChat(roomId: string): Promise<ConsultLive> {
   const draft = await readConsultDraft();
   const room = await ensureConsultRoom(draft, (await readApiSession())?.accountId ?? '');
-  if (!draft.requestUuid || room.id !== roomId || room.requestUuid !== draft.requestUuid) {
+  if (!draft.requestUuid || room.requestUuid !== draft.requestUuid) {
     return { ...emptyConsultLive, error: '이 상담의 채팅을 볼 수 없습니다.' };
+  }
+  if (room.id !== roomId) {
+    const posted = await findConsultRoomById(roomId).catch(() => null);
+    if (posted && posted.requestUuid !== draft.requestUuid) {
+      return { ...emptyConsultLive, error: '이 상담의 채팅을 볼 수 없습니다.' };
+    }
   }
   return liveFrom(room, await listRoomMessages(room.id));
 }
