@@ -94,7 +94,11 @@ export function ConsultVideoStage({
     const media = call.remoteStream;
     if (!element || !media || element.srcObject === media) return;
     element.srcObject = media;
-    void element.play().catch(() => undefined);
+    element.muted = false;
+    void element.play().catch(() => {
+      element.muted = true;
+      void element.play().catch(() => undefined);
+    });
   }, [call.remoteStream]);
 
   useEffect(() => {
