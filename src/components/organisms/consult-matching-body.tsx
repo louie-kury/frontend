@@ -104,28 +104,26 @@ export function ConsultMatchingBody({
             ) : null}
           </Section>
         </Section>
-        <button
-          type="button"
-          onClick={() => setStopOpen(true)}
-          className={`${matchSecondaryClass} mt-5`}
-        >
+      </div>
+      <div className="shrink-0 px-5 pt-2 pb-6">
+        <button type="button" onClick={() => setStopOpen(true)} className={matchSecondaryClass}>
           돌아가기
         </button>
-        <BottomDrawer open={stopOpen} title="매칭을 중지할까요?" onClose={() => setStopOpen(false)}>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => setStopOpen(false)}
-              className={matchSecondarySplitClass}
-            >
-              취소
-            </button>
-            <ConsultProgressButton layout="split" formAction={stopConsultMatch}>
-              확인
-            </ConsultProgressButton>
-          </div>
-        </BottomDrawer>
       </div>
+      <BottomDrawer open={stopOpen} title="매칭을 중지할까요?" onClose={() => setStopOpen(false)}>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setStopOpen(false)}
+            className={matchSecondarySplitClass}
+          >
+            취소
+          </button>
+          <ConsultProgressButton layout="split" formAction={stopConsultMatch}>
+            확인
+          </ConsultProgressButton>
+        </div>
+      </BottomDrawer>
     </ConsultScreen>
   );
 }
