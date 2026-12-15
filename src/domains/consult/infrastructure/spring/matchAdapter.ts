@@ -203,6 +203,17 @@ async function cancelMatch(requestUuid: string) {
   await cancelMatchRequest(requestUuid).catch(() => undefined);
 }
 
+export async function releaseMatchAssignment(requestUuid: string) {
+  const session = await readApiSession();
+  if (!session?.token || !UUID.test(requestUuid)) return;
+  await springFetch
+    .post(matchApiUrl.matching.consultationRelease(requestUuid), undefined, {
+      headers: { Authorization: `Bearer ${session.token}` },
+      timeout: 8000,
+    })
+    .catch(() => undefined);
+}
+
 export const springConsultMatchAdapter: ConsultMatchPort = {
   requestMatch,
   readMatch,

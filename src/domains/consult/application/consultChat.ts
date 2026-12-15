@@ -11,6 +11,7 @@ import {
   listRoomMessages,
   readRoomVet,
 } from '@/domains/consult/infrastructure/prisma/chatStore';
+import { releaseMatchAssignment } from '@/domains/consult/infrastructure/spring/matchAdapter';
 import { readApiSession } from '@/lib/apiSession';
 
 const unavailable = '상담 채팅 저장소에 연결하지 못했습니다.';
@@ -100,4 +101,5 @@ export async function readConsultVet(requestUuid: string) {
 export async function finishConsultChat() {
   const draft = await readConsultDraft();
   await closeConsultRoom(draft.requestUuid);
+  await releaseMatchAssignment(draft.requestUuid);
 }
