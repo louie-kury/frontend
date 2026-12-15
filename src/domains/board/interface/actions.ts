@@ -16,6 +16,7 @@ import {
 import { boardGateway } from '@/domains/board/composition';
 import { currentSession, currentViewer } from '@/domains/board/interface/currentViewer';
 import { parseConsultShare } from '@/domains/board/domain/share';
+import { publishConsultationShare } from '@/domains/home/infrastructure/spring/homeFeed';
 import { uploadMedia } from '@/domains/media/application/uploadMedia';
 import { mediaRegistry } from '@/domains/media/composition';
 import { readApiSession } from '@/lib/apiSession';
@@ -206,22 +207,17 @@ export async function shareConsultPost(formData: FormData) {
     back.set('error', 'login');
     redirect(`/community/share?${back.toString()}`);
   }
-  const content = [
-    `증상: ${share.symptom}`,
-    `방식: ${share.method}`,
-    `날짜: ${share.date}`,
-    share.note,
-  ]
-    .filter(Boolean)
-    .join('\n');
-  const created = await publishCommunityPost(boardGateway, session, {
-    title: `${share.symptom} 상담 기록`.slice(0, 40),
-    content,
+  const shared = await publishConsultationShare({
+    token: session.token,
+    symptom: share.symptom,
+    method: share.method,
+    consultedOn: share.date.replaceAll('.', '-'),
+    note: share.note,
   });
-  if (!created.ok) {
+  if (!shared.ok) {
     back.set('error', 'failed');
     redirect(`/community/share?${back.toString()}`);
   }
-  revalidatePath('/community');
-  redirect(`/community/${created.items}?notice=shared`);
+  revalidatePath('/');
+  redirect('/?notice=shared');
 }

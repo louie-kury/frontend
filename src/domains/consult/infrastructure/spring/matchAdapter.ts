@@ -101,7 +101,7 @@ async function createRemoteConsultation(
   const headers = { Authorization: `Bearer ${token}` };
   const subjects = await springFetch.get<Array<{ medicalSubjectId?: string; name?: string }>>(
     matchApiUrl.matching.medicalSubjects,
-    { headers, timeout: 8000 },
+    { headers, timeout: 2500 },
   );
   if (!subjects.success) {
     if (subjects.code === 0) return { kind: 'unavailable' };
@@ -120,15 +120,7 @@ async function createRemoteConsultation(
         : '전체 진료과목을 찾지 못했습니다.',
     };
   }
-  const symptomCatalog = await springFetch.get<unknown>(matchApiUrl.matching.symptoms, {
-    headers,
-    timeout: 8000,
-  });
-  const preference = !symptomCatalog.success
-    ? undefined
-    : input.criteria.includes('평점')
-      ? 'RATING'
-      : 'DISTANCE';
+  const preference = input.criteria.includes('평점') ? 'RATING' : undefined;
   const created = await springFetch.post<RemoteConsultation>(
     matchApiUrl.matching.consultations,
     {
@@ -142,7 +134,7 @@ async function createRemoteConsultation(
     },
     {
       headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() },
-      timeout: 8000,
+      timeout: 4000,
     },
   );
   const requestId = created.data?.requestId ?? '';
@@ -156,7 +148,7 @@ async function createRemoteConsultation(
 async function readRemoteMatch(requestUuid: string, token: string) {
   const response = await springFetch.get<RemoteConsultation>(
     matchApiUrl.matching.consultationStatus(requestUuid),
-    { headers: { Authorization: `Bearer ${token}` }, timeout: 8000 },
+    { headers: { Authorization: `Bearer ${token}` }, timeout: 2000 },
   );
   if (response.success && response.data?.status) {
     return resultFromStatus(response.data.requestId || requestUuid, response.data.status);
@@ -183,11 +175,16 @@ async function readMatch(requestUuid: string) {
   if (!requestUuid) return null;
   try {
     const session = await readApiSession();
-    if (session?.token && UUID.test(requestUuid)) {
-      const remote = await readRemoteMatch(requestUuid, session.token);
-      if (remote) return remote;
-    }
-    return await readMatchRequest(requestUuid);
+    const remote =
+      session?.token && UUID.test(requestUuid)
+        ? readRemoteMatch(requestUuid, session.token)
+        : Promise.resolve(null);
+    const local = readMatchRequest(requestUuid).catch(() => null);
+    const [remoteResult, localResult] = await Promise.all([remote, local]);
+    if (remoteResult?.status === 'matched' || remoteResult?.status === 'failed')
+      return remoteResult;
+    if (localResult && localResult.status !== 'waiting') return localResult;
+    return remoteResult ?? localResult;
   } catch {
     return null;
   }

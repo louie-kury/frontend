@@ -1,5 +1,6 @@
 import { Avatar } from '@/components/atoms/avatar';
 import { TopicChip } from '@/components/atoms/topic-chip';
+import Link from '@/components/ui/app-link';
 
 type StoryCardProps = {
   name: string;
@@ -10,6 +11,7 @@ type StoryCardProps = {
   title: readonly string[];
   body: readonly string[];
   reaction: string;
+  href?: string;
 };
 
 export function StoryCard({
@@ -21,8 +23,9 @@ export function StoryCard({
   title,
   body,
   reaction,
+  href,
 }: StoryCardProps) {
-  return (
+  const card = (
     <article className="flex w-full flex-col gap-3 rounded-[22px] border border-[#e6d8d2] bg-[#fffcf9] p-4">
       <div className="flex items-center gap-2.5">
         <Avatar src={photo} alt="" size={36} roundedClassName="rounded-[18px]" />
@@ -51,5 +54,11 @@ export function StoryCard({
         <p className="text-[10px] leading-[15px] whitespace-nowrap">공유 동의한 상담</p>
       </div>
     </article>
+  );
+  if (!href) return card;
+  return (
+    <Link href={href} className="block">
+      {card}
+    </Link>
   );
 }

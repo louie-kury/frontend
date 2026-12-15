@@ -1,16 +1,29 @@
 import { IconImage } from '@/components/atoms/icon-image';
+import { categories } from '@/components/home/home-data';
 import { CategoryTile } from '@/components/molecules/category-tile';
-import { HospitalCard } from '@/components/molecules/hospital-card';
 import { PopularCaseItem } from '@/components/molecules/popular-case-item';
 import { SectionHeading } from '@/components/molecules/section-heading';
 import { StoryCard } from '@/components/molecules/story-card';
-import { VetRow } from '@/components/molecules/vet-row';
-import { categories, popularCases, stories, vets } from '@/components/home/home-data';
+import type { HomeArticle, HomeFeed as HomeFeedData, HomeShare } from '@/domains/home/domain/feed';
 
-export function HomeFeed() {
+const topicStyles = [
+  'bg-[#e9dfeb] text-[#674b6b]',
+  'bg-[#f5e4d2] text-[#805d3d]',
+  'bg-[#eedfd9] text-[#4e3b3d]',
+  'bg-[#efe7e1] text-[#7d6969]',
+];
+
+const rankStyles = ['bg-[#e9dfeb] text-[#674b6b]', 'bg-[#f5e4d2] text-[#805d3d]'];
+
+export function HomeFeed({ feed, notice = '' }: { feed: HomeFeedData; notice?: string }) {
   const rows = [categories.slice(0, 2), categories.slice(2)];
   return (
     <div className="flex flex-col gap-8 px-6 pt-7 pb-[100px]">
+      {notice ? (
+        <p className="rounded-[18px] bg-[#e8d6d1] px-4 py-3 text-sm leading-5 text-[#4e3b3d]">
+          {notice}
+        </p>
+      ) : null}
       <section className="flex flex-col gap-6">
         <div className="flex flex-col gap-4">
           <h2 className="text-xl leading-7 font-bold text-[#4e3b3d]">무엇이 궁금한가요?</h2>
@@ -38,38 +51,43 @@ export function HomeFeed() {
       </section>
 
       <section className="flex flex-col gap-4">
-        <SectionHeading
-          title="함께 나누는 상담 이야기"
-          description="최근 공유된 이야기 · 화면 예시"
+        <SectionHeading title="함께 나누는 상담 이야기" description="최근 공유된 상담" />
+        <FeedNote
+          message={feed.shareMessage}
+          empty={feed.shares.length === 0}
+          emptyText="아직 공유된 상담이 없습니다."
         />
-        {stories.map((story) => (
-          <StoryCard key={story.name} {...story} />
+        {feed.shares.slice(0, 4).map((share, index) => (
+          <StoryCard key={share.id} {...shareCard(share, index)} />
         ))}
       </section>
 
       <section className="flex flex-col gap-4">
-        <SectionHeading
-          title="많이 살펴본 상담 사례"
-          description="관심 주제별로 모아봤어요 · 예시 순위"
+        <SectionHeading title="지금 핫한 궁금증" description="궁금증 게시판에서 반응이 많은 글" />
+        <FeedNote
+          message={feed.questionMessage}
+          empty={feed.questions.length === 0 && !feed.questionMessage}
+          emptyText="아직 올라온 궁금증이 없습니다."
         />
-        <div className="flex flex-col gap-4 rounded-[22px] border border-[#e6d8d2] bg-[#fffcf9] p-4">
-          {popularCases.map((item) => (
-            <PopularCaseItem key={item.rank} {...item} />
-          ))}
-        </div>
+        {feed.questions.length > 0 ? (
+          <div className="flex flex-col gap-4 rounded-[22px] border border-[#e6d8d2] bg-[#fffcf9] p-4">
+            {feed.questions.map((item, index) => (
+              <PopularCaseItem key={item.id} {...questionItem(item, index)} />
+            ))}
+          </div>
+        ) : null}
       </section>
 
       <section className="flex flex-col gap-4">
-        <SectionHeading
-          title="함께 알아보는 병원과 수의사"
-          description="병원·인물·인기 정보는 모두 화면 예시입니다"
+        <SectionHeading title="수의사 칼럼" description="수의사가 남긴 칼럼" />
+        <FeedNote
+          message={feed.columnMessage}
+          empty={feed.columns.length === 0 && !feed.columnMessage}
+          emptyText="아직 수의사 칼럼이 없습니다."
         />
-        <HospitalCard />
-        <div className="flex flex-col gap-[18px] rounded-[22px] border border-[#e6d8d2] bg-[#fffcf9] p-4">
-          {vets.map((vet) => (
-            <VetRow key={vet.name} {...vet} />
-          ))}
-        </div>
+        {feed.columns.map((item, index) => (
+          <StoryCard key={item.id} {...columnCard(item, index)} />
+        ))}
       </section>
 
       <p className="text-[11px] leading-[18px] text-[#7d6969]">
@@ -79,4 +97,55 @@ export function HomeFeed() {
       </p>
     </div>
   );
+}
+
+function FeedNote({
+  message,
+  empty,
+  emptyText,
+}: {
+  message: string;
+  empty: boolean;
+  emptyText: string;
+}) {
+  const text = message || (empty ? emptyText : '');
+  if (!text) return null;
+  return <p className="text-xs leading-[18px] text-[#7d6969]">{text}</p>;
+}
+
+function shareCard(share: HomeShare, index: number) {
+  return {
+    name: '보호자',
+    time: [share.at, share.date].filter(Boolean).join(' · '),
+    topic: share.symptom,
+    topicClassName: topicStyles[index % topicStyles.length],
+    photo: '/home/pet-poodle.png',
+    title: [share.symptom, share.method].filter(Boolean),
+    body: [share.note || '공유에 동의한 상담 요약입니다.'],
+    reaction: share.method,
+  };
+}
+
+function questionItem(item: HomeArticle, index: number) {
+  return {
+    rank: String(index + 1).padStart(2, '0'),
+    rankClassName: rankStyles[index % rankStyles.length],
+    title: [item.title],
+    meta: item.meta,
+    href: `/community/${item.id}`,
+  };
+}
+
+function columnCard(item: HomeArticle, index: number) {
+  return {
+    name: '수의사 칼럼',
+    time: item.at,
+    topic: '칼럼',
+    topicClassName: topicStyles[index % topicStyles.length],
+    photo: '/home/vet-hanbom.png',
+    title: [item.title],
+    body: [item.body || item.meta],
+    reaction: item.meta,
+    href: `/community/${item.id}`,
+  };
 }

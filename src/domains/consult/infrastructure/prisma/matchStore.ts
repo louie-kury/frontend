@@ -49,11 +49,8 @@ function resultOf(row: MatchRow): ConsultMatchResult {
   };
 }
 
-async function ensureMatchCdc() {
-  await Promise.race([
-    startMatchCdcPublisher().catch(() => undefined),
-    new Promise((resolve) => setTimeout(resolve, 3000)),
-  ]);
+function ensureMatchCdc() {
+  void startMatchCdcPublisher().catch(() => undefined);
 }
 
 function coordinate(value: number | null | undefined) {
@@ -155,7 +152,7 @@ export async function promoteQueuedMatches() {
 }
 
 export async function openMatchRequest(input: ConsultRequest, accountId: string) {
-  await ensureMatchCdc();
+  ensureMatchCdc();
   await promoteQueuedMatches();
   if (input.requestUuid) {
     const existing = await consultPrisma.consultRoom.findUnique({
@@ -287,7 +284,7 @@ export async function watchMatchRequest(
 
 export async function cancelMatchRequest(requestUuid: string) {
   if (!requestUuid) return;
-  await ensureMatchCdc();
+  ensureMatchCdc();
   const row = await consultPrisma.consultRoom.findUnique({
     where: { requestUuid },
     select: { accountId: true },

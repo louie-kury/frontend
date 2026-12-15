@@ -6,7 +6,7 @@ function databaseUrl() {
   const url = process.env.DATABASE_URL ?? '';
   if (!url) return undefined;
   if (/serverSelectionTimeoutMS=/i.test(url)) return url;
-  return `${url}${url.includes('?') ? '&' : '?'}serverSelectionTimeoutMS=2000`;
+  return `${url}${url.includes('?') ? '&' : '?'}serverSelectionTimeoutMS=4000`;
 }
 
 const url = databaseUrl();

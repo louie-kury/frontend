@@ -32,6 +32,8 @@ export type ConsultDraft = {
   extraMessages: string;
   rating: number;
   review: string;
+  reviewSaved: boolean;
+  vetScore: number | null;
   userLat: number | null;
   userLng: number | null;
   overlay: ConsultOverlay;
@@ -78,6 +80,8 @@ export const initialConsultDraft: ConsultDraft = {
   extraMessages: '[]',
   rating: 0,
   review: '',
+  reviewSaved: false,
+  vetScore: null,
   userLat: null,
   userLng: null,
   overlay: '',

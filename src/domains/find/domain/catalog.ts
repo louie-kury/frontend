@@ -1,21 +1,25 @@
 export const findRegions = ['부산', '서울', '대구'] as const;
 export const findDistricts = ['전체', '동구', '중구', '부산진구'] as const;
-export const hospitalSorts = ['찜한순', '최단 거리순'] as const;
+export const hospitalSorts = ['찜한순', '최단 거리순', '평점높은순', '평점낮은순'] as const;
 export const vetSorts = ['평점높은순', '평점낮은순', '후기많은순', '후기작은순'] as const;
 export const visitSubjects = ['내과', '외과', '신경과', '응급과', '피부과'] as const;
 export const visitSymptoms = ['호흡기', '소화기', '피부', '심장', '슬개골'] as const;
-export const visitTimes = [
-  '10:00',
-  '11:00',
-  '12:00',
-  '13:00',
-  '14:00',
-  '15:00',
-  '16:00',
-  '17:00',
-  '18:00',
-] as const;
-export const closedTimes = ['12:00', '18:00'];
+
+export type HospitalHours = {
+  open: string;
+  close: string;
+  breakStart?: string;
+  breakEnd?: string;
+};
+
+function dayHours(
+  open: string,
+  close: string,
+  breakStart?: string,
+  breakEnd?: string,
+): HospitalHours {
+  return { open, close, breakStart, breakEnd };
+}
 
 export const findPets = [
   { id: 'choco', name: '초코', breed: '말티즈' },
@@ -31,8 +35,12 @@ export type FindHospital = {
   id: string;
   name: string;
   address: string;
+  photo: string;
+  latitude: number;
+  longitude: number;
   vets: number;
   likes: number;
+  rating: string;
   badges: string[];
   phone: string;
   hours: string;
@@ -40,6 +48,7 @@ export type FindHospital = {
   site: string;
   intro: string;
   departments: string[];
+  week: Array<HospitalHours | null>;
 };
 
 export const findHospitals: FindHospital[] = [
@@ -47,8 +56,12 @@ export const findHospitals: FindHospital[] = [
     id: 'on',
     name: '온동물메디컬센터',
     address: '부산 동구 초량중로 30',
+    photo: '/home/hospital.png',
+    latitude: 35.1168,
+    longitude: 129.0412,
     vets: 3,
     likes: 4,
+    rating: '4.6',
     badges: ['24시', '주차가능', '응급실'],
     phone: '070-1233-4567',
     hours: '월요일 10:00 ~ 18:00',
@@ -56,13 +69,26 @@ export const findHospitals: FindHospital[] = [
     site: 'www.abcd.ac.kr',
     intro,
     departments: ['내과 2명', '외과 1명', '신경과 1명', '응급과 1명', '피부과 1명'],
+    week: [
+      dayHours('10:00', '18:00', '12:00', '13:00'),
+      dayHours('10:00', '18:00', '12:00', '13:00'),
+      null,
+      dayHours('10:00', '18:00', '12:00', '13:00'),
+      dayHours('10:00', '18:00', '12:00', '13:00'),
+      dayHours('10:00', '18:00', '12:00', '13:00'),
+      dayHours('10:00', '18:00', '12:00', '13:00'),
+    ],
   },
   {
     id: 'hae',
     name: '해동물메디컬센터',
     address: '부산 동구 초량중로 34',
+    photo: '/home/hospital.png',
+    latitude: 35.1174,
+    longitude: 129.0421,
     vets: 3,
     likes: 2,
+    rating: '4.2',
     badges: ['24시', '주차가능'],
     phone: '070-2222-3333',
     hours: '월요일 09:00 ~ 19:00',
@@ -70,13 +96,26 @@ export const findHospitals: FindHospital[] = [
     site: 'www.hae.example',
     intro,
     departments: ['내과 1명', '외과 1명'],
+    week: [
+      null,
+      dayHours('09:00', '19:00', '12:00', '13:00'),
+      dayHours('09:00', '19:00', '12:00', '13:00'),
+      dayHours('09:00', '19:00', '12:00', '13:00'),
+      dayHours('09:00', '19:00', '12:00', '13:00'),
+      dayHours('09:00', '19:00', '12:00', '13:00'),
+      dayHours('09:00', '19:00', '12:00', '13:00'),
+    ],
   },
   {
     id: 'allday',
     name: '24시동물메디컬센터',
     address: '부산 동구 초량중로 36',
+    photo: '/home/hospital.png',
+    latitude: 35.118,
+    longitude: 129.043,
     vets: 3,
     likes: 1,
+    rating: '4.8',
     badges: ['24시'],
     phone: '070-4444-5555',
     hours: '매일 00:00 ~ 24:00',
@@ -84,6 +123,7 @@ export const findHospitals: FindHospital[] = [
     site: 'www.allday.example',
     intro,
     departments: ['응급과 2명'],
+    week: Array.from({ length: 7 }, () => dayHours('00:00', '24:00')),
   },
 ];
 
@@ -100,6 +140,17 @@ export type FindVet = {
   career: string;
   education: string;
 };
+
+export function matchesRatingSearch(rating: string, keyword: string) {
+  const query = keyword.replace(/평점/g, '').replace(/점/g, '').trim();
+  if (!query) return false;
+  if (rating.includes(query)) return true;
+  const value = Number(rating);
+  const asked = Number(query);
+  if (!Number.isFinite(value) || !Number.isFinite(asked)) return false;
+  if (query.includes('.')) return Math.abs(value - asked) < 0.05;
+  return Math.floor(value) === Math.floor(asked);
+}
 
 export const findVets: FindVet[] = [
   {
@@ -207,6 +258,61 @@ export const vetReviews: VetReview[] = [
     rating: 5,
   },
 ];
+
+function minutesOf(value: string) {
+  const [hour, minute] = value.split(':').map(Number);
+  return hour * 60 + minute;
+}
+
+function clockOf(minutes: number) {
+  const hour = Math.floor(minutes / 60);
+  const minute = minutes % 60;
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+export function dateKey(date: Date) {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+export function hospitalDayHours(hospital: FindHospital, date: Date) {
+  return hospital.week[date.getDay()] ?? null;
+}
+
+export function hospitalSlots(hospital: FindHospital, date: Date, now = new Date()) {
+  const hours = hospitalDayHours(hospital, date);
+  if (!hours) return [];
+  const slots: { time: string; disabled: boolean }[] = [];
+  const open = minutesOf(hours.open);
+  const close = minutesOf(hours.close);
+  const breakStart = hours.breakStart ? minutesOf(hours.breakStart) : null;
+  const breakEnd = hours.breakEnd ? minutesOf(hours.breakEnd) : null;
+  const cutoff = now.getTime() + 30 * 60 * 1000;
+  for (let minute = open; minute < close; minute += 60) {
+    if (breakStart != null && breakEnd != null && minute >= breakStart && minute < breakEnd)
+      continue;
+    const slot = new Date(
+      date.getFullYear(),
+      date.getMonth(),
+      date.getDate(),
+      Math.floor(minute / 60),
+      minute % 60,
+    );
+    slots.push({ time: clockOf(minute), disabled: slot.getTime() < cutoff });
+  }
+  return slots;
+}
+
+export function firstBookableDate(hospital: FindHospital, now = new Date()) {
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  for (let offset = 0; offset < 62; offset += 1) {
+    const date = new Date(start);
+    date.setDate(start.getDate() + offset);
+    if (hospitalSlots(hospital, date, now).some((slot) => !slot.disabled)) return date;
+  }
+  return start;
+}
 
 export function findHospital(id: string) {
   return findHospitals.find((item) => item.id === id);

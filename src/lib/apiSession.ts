@@ -8,6 +8,12 @@ export type ApiSession = {
 
 export async function readApiSession(): Promise<ApiSession | null> {
   await connection();
-  const session = await readRequestSession();
-  return session ? { token: session.accessToken, accountId: session.user.id } : null;
+  try {
+    const session = await readRequestSession();
+    return session ? { token: session.accessToken, accountId: session.user.id } : null;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    if (message.startsWith('AUTH_SESSION_')) return null;
+    throw error;
+  }
 }

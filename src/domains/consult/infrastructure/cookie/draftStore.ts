@@ -39,6 +39,12 @@ function readOverlay(value: unknown): ConsultOverlay {
   return '';
 }
 
+function readScore(value: unknown) {
+  const number = readCoordinate(value);
+  if (number == null || number < 1 || number > 5) return null;
+  return Math.round(number * 10) / 10;
+}
+
 function readCoordinate(value: unknown) {
   if (typeof value !== 'number' && typeof value !== 'string') return null;
   if (typeof value === 'string' && !value.trim()) return null;
@@ -86,6 +92,8 @@ function readDraft(value: unknown): ConsultDraft {
     extraMessages: typeof record.extraMessages === 'string' ? record.extraMessages : '[]',
     rating: Number.isFinite(rating) ? Math.min(5, Math.max(0, rating)) : 0,
     review: typeof record.review === 'string' ? record.review.slice(0, 200) : '',
+    reviewSaved: record.reviewSaved === true,
+    vetScore: readScore(record.vetScore),
     userLat: Number.isFinite(userLat) ? userLat : null,
     userLng: Number.isFinite(userLng) ? userLng : null,
     overlay: readOverlay(record.overlay),

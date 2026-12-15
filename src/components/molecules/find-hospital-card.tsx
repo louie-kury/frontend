@@ -9,7 +9,9 @@ export function FindHospitalCard({ hospital }: { hospital: FindHospital }) {
     <Link href={`/find/hospitals/${hospital.id}`} className={cardClass}>
       <div className="flex items-start justify-between gap-3">
         <h2 className="text-[17px] leading-6 font-bold text-[#4e3b3d]">{hospital.name}</h2>
-        <span className="shrink-0 text-xs leading-[18px] text-[#8d7266]">찜 {hospital.likes}</span>
+        <span className="shrink-0 text-xs leading-[18px] text-[#8d7266]">
+          평점 {hospital.rating} · 찜 {hospital.likes}
+        </span>
       </div>
       <p className="text-sm leading-[22px] text-[#8d7266]">{hospital.address}</p>
       <div className="flex flex-wrap gap-1.5">

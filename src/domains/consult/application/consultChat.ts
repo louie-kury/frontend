@@ -1,4 +1,5 @@
 import { readConsultDraft } from '@/domains/consult/application/consultService';
+import { loadMatchedVeterinarian } from '@/domains/consult/infrastructure/spring/matchedVeterinarian';
 import type { ConsultLive } from '@/domains/consult/domain/chat';
 import { emptyConsultLive } from '@/domains/consult/domain/chat';
 import type { ConsultDraft } from '@/domains/consult/domain/model';
@@ -28,21 +29,38 @@ function liveFrom(
 ): ConsultLive {
   return {
     roomId: room.id,
-    openedAt: room.openedAt.toISOString(),
+    openedAt:
+      room.openedAt instanceof Date ? room.openedAt.toISOString() : new Date().toISOString(),
     messages,
     vetName: room.vetName ?? '',
     vetField: room.vetSpecialty ?? '',
     clinic: room.hospitalName ?? '',
     clinicAddress: room.hospitalAddress ?? '',
+    clinicPhone: '',
     ended: room.status === 'ended',
     error: '',
   };
 }
 
 export async function openConsultChat(draft: ConsultDraft): Promise<ConsultLive> {
-  const session = await readApiSession();
+  const session = await readApiSession().catch(() => null);
   const room = await ensureConsultRoom(draft, session?.accountId ?? '');
-  return liveFrom(room, await listRoomMessages(room.id));
+  const messages = await listRoomMessages(room.id).catch(() => []);
+  const live = liveFrom(room, messages);
+  if (live.vetName || live.clinic) return live;
+  const remote = await Promise.race([
+    loadMatchedVeterinarian(draft.requestUuid).catch(() => null),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), 2000)),
+  ]);
+  if (remote?.state !== 'matched') return live;
+  return {
+    ...live,
+    vetName: remote.vetName || live.vetName,
+    vetField: remote.specialty || live.vetField,
+    clinic: remote.hospitalName || live.clinic,
+    clinicAddress: remote.address || live.clinicAddress,
+    clinicPhone: remote.phone || live.clinicPhone,
+  };
 }
 
 export async function readConsultChat(roomId: string): Promise<ConsultLive> {
