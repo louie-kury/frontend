@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import {
   consultRoomIsClosed,
   finishConsultChat,
+  readConsultVet,
   sendConsultChatLine,
 } from '@/domains/consult/application/consultChat';
 import {
@@ -684,10 +685,11 @@ export async function submitConsultDone(
   }
 
   if (intent === 'submit-reserve') {
+    const assigned = await readConsultVet(state.requestUuid).catch(() => null);
     const parsed = consultReserveSchema.safeParse({
-      vetName: '김길동',
-      clinic: '온동물메디컬센터',
-      address: '부산 동구 초량중로 30',
+      vetName: assigned?.name || '',
+      clinic: assigned?.clinic || '',
+      address: assigned?.address || assigned?.clinic || '',
     });
     if (!parsed.success) {
       return { ...next, overlay: 'reserve', fieldError: '예약 정보를 확인해 주세요.' };

@@ -187,7 +187,7 @@ export function ConsultChatThread({ live }: { live: ConsultLive }) {
     setSelfTyping(false);
   }
 
-  const vetName = live.vetName || matchedVet.name;
+  const vetName = live.vetName || '수의사';
   const typing = selfTyping && draft.trim() ? 'me' : '';
 
   return (

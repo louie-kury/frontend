@@ -19,10 +19,10 @@ import { Text } from '@/components/ui/type';
 
 function sessionVet(live: ConsultLive) {
   return {
-    name: live.vetName || matchedVet.name,
-    field: live.vetField || matchedVet.field,
-    clinic: live.clinic || matchedVet.clinic,
-    address: live.clinicAddress || matchedVet.address,
+    name: live.vetName || '수의사',
+    field: live.vetField,
+    clinic: live.clinic,
+    address: live.clinicAddress,
     photo: matchedVet.photo,
   };
 }
@@ -165,7 +165,7 @@ export function VetCard({
       <div className="flex items-center gap-2">
         <Image
           src={vet.photo}
-          alt="김길동 수의사 프로필"
+          alt={`${vet.name} 프로필`}
           width={44}
           height={44}
           className="size-11 shrink-0 rounded-full object-cover object-[center_18%] ring-2 ring-[#f3ebe7]"
@@ -177,9 +177,11 @@ export function VetCard({
             </Text>
             <StatusPill>{status}</StatusPill>
           </div>
-          <Text size="caption" tone="brand" className="mt-0.5 truncate">
-            {vet.field}
-          </Text>
+          {vet.field ? (
+            <Text size="caption" tone="brand" className="mt-0.5 truncate">
+              {vet.field}
+            </Text>
+          ) : null}
         </div>
         {collapsible ? (
           <button
@@ -193,16 +195,26 @@ export function VetCard({
           </button>
         ) : null}
       </div>
-      <div className="mt-2.5 flex flex-col gap-1 border-t border-[#f3ebe7] pt-2.5">
-        <p className="flex items-center gap-1.5 text-[11px] leading-4 text-[#796a70]">
-          <Building2 aria-hidden className="size-3 shrink-0 text-[#a8989c]" strokeWidth={1.75} />
-          <span className="min-w-0 truncate">{vet.clinic}</span>
-        </p>
-        <p className="flex items-center gap-1.5 text-[11px] leading-4 text-[#796a70]">
-          <MapPin aria-hidden className="size-3 shrink-0 text-[#a8989c]" strokeWidth={1.75} />
-          <span className="min-w-0 truncate">{vet.address}</span>
-        </p>
-      </div>
+      {vet.clinic || vet.address ? (
+        <div className="mt-2.5 flex flex-col gap-1 border-t border-[#f3ebe7] pt-2.5">
+          {vet.clinic ? (
+            <p className="flex items-center gap-1.5 text-[11px] leading-4 text-[#796a70]">
+              <Building2
+                aria-hidden
+                className="size-3 shrink-0 text-[#a8989c]"
+                strokeWidth={1.75}
+              />
+              <span className="min-w-0 truncate">{vet.clinic}</span>
+            </p>
+          ) : null}
+          {vet.address ? (
+            <p className="flex items-center gap-1.5 text-[11px] leading-4 text-[#796a70]">
+              <MapPin aria-hidden className="size-3 shrink-0 text-[#a8989c]" strokeWidth={1.75} />
+              <span className="min-w-0 truncate">{vet.address}</span>
+            </p>
+          ) : null}
+        </div>
+      ) : null}
     </Section>
   );
 }

@@ -5,11 +5,21 @@ import Link from '@/components/ui/app-link';
 import { submitConsultDone } from '@/domains/consult/interface/actions';
 import type { ConsultDraft } from '@/domains/consult/domain/model';
 import { ConsultIcon } from '@/components/atoms/consult-icon';
-import { ConsultDoneBody, ConsultOverlay } from '@/components/organisms/consult-overlays';
+import {
+  ConsultDoneBody,
+  ConsultOverlay,
+  type ConsultVetCard,
+} from '@/components/organisms/consult-overlays';
 import { ConsultScreen } from '@/components/templates/consult-screen';
 import { ScreenForm } from '@/components/ui/screen';
 
-export function ConsultDoneForm({ draft }: { draft: ConsultDraft }) {
+export function ConsultDoneForm({
+  draft,
+  vet = null,
+}: {
+  draft: ConsultDraft;
+  vet?: ConsultVetCard | null;
+}) {
   const [state, formAction] = useActionState(submitConsultDone, draft);
 
   return (
@@ -30,9 +40,9 @@ export function ConsultDoneForm({ draft }: { draft: ConsultDraft }) {
           </Link>
         }
       >
-        <ConsultDoneBody state={state} />
+        <ConsultDoneBody state={state} vet={vet} />
       </ConsultScreen>
-      <ConsultOverlay state={state} />
+      <ConsultOverlay state={state} vet={vet} />
     </ScreenForm>
   );
 }
