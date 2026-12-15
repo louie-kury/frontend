@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { AuthHeader, PrimaryButton, TextField } from '@/components/auth/auth-ui';
 import {
   confirmPasswordReset,
@@ -13,7 +12,6 @@ import Link from '@/components/ui/app-link';
 type Step = 'account' | 'code' | 'password' | 'done';
 
 export function FindPasswordScreen() {
-  const router = useRouter();
   const [step, setStep] = useState<Step>('account');
   const [loginId, setLoginId] = useState('');
   const [email, setEmail] = useState('');
@@ -72,7 +70,7 @@ export function FindPasswordScreen() {
 
   return (
     <div className="flex min-h-full flex-col bg-[#faf6f2] text-[#4e3b3d]">
-      <AuthHeader title={title} onBack={() => router.push('/login')} />
+      <AuthHeader title={title} />
       <main className="flex flex-1 flex-col px-6 pt-8 pb-10">
         {step === 'account' ? (
           <>

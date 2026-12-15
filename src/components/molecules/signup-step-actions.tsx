@@ -5,7 +5,13 @@ import { SignupSubmitButton } from '@/components/atoms/signup-submit-button';
 
 const PET_STEPS = ['petName', 'petKind', 'petGender', 'petBody', 'petAge'];
 
-export function SignupStepActions({ state }: { state: SignupFormState }) {
+export function SignupStepActions({
+  state,
+  onCancel,
+}: {
+  state: SignupFormState;
+  onCancel?: () => void;
+}) {
   if (state.step === 'done') {
     return (
       <div className="flex flex-col gap-2">
@@ -39,12 +45,13 @@ export function SignupStepActions({ state }: { state: SignupFormState }) {
           나중에 등록
         </SignupSubmitButton>
       ) : null}
-      <Link
-        href="/login"
+      <button
+        type="button"
+        onClick={onCancel}
         className="flex h-11 w-full items-center justify-center text-[15px] font-bold text-[#8d7266]"
       >
         가입 취소
-      </Link>
+      </button>
     </div>
   );
 }
