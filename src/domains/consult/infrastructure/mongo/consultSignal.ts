@@ -115,6 +115,8 @@ export async function writeCallSignal(roomId: string, role: 'caregiver' | 'vet',
   if (kind === 'method') {
     const method = text(record.method);
     if (method === 'video' || method === 'voice' || method === 'chat') {
+      const current = await collection.findOne({ _id: roomId });
+      if (text(current?.method) === method) return readCallSignal(roomId);
       await collection.updateOne(
         { _id: roomId },
         {
@@ -137,7 +139,6 @@ export async function writeCallSignal(roomId: string, role: 'caregiver' | 'vet',
         { _id: roomId },
         {
           $set: {
-            method: 'video',
             offer,
             answer: null,
             caregiverCandidates: [],
