@@ -105,8 +105,13 @@ export async function readConsultVet(requestUuid: string) {
   return readRoomVet(requestUuid);
 }
 
+export async function releaseFinishedConsult(requestUuid: string) {
+  if (!requestUuid) return;
+  await closeConsultRoom(requestUuid);
+  await releaseMatchAssignment(requestUuid);
+}
+
 export async function finishConsultChat() {
   const draft = await readConsultDraft();
-  await closeConsultRoom(draft.requestUuid);
-  await releaseMatchAssignment(draft.requestUuid);
+  await releaseFinishedConsult(draft.requestUuid);
 }

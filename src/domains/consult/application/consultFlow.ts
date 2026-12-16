@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import {
   consultRoomIsClosed,
   finishConsultChat,
+  releaseFinishedConsult,
   readConsultVet,
   sendConsultChatLine,
 } from '@/domains/consult/application/consultChat';
@@ -420,6 +421,7 @@ function matchFields(current: ConsultDraft) {
 }
 
 async function persistConsultMatch(current: ConsultDraft, input: ConsultRequest) {
+  await releaseFinishedConsult(current.requestUuid);
   const result = await requestConsultMatch({
     ...input,
     userLat: current.userLat,
