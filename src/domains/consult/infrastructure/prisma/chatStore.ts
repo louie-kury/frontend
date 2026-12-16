@@ -4,6 +4,7 @@ import type { ConsultDraft } from '@/domains/consult/domain/model';
 import { chooseMatchVet } from '@/domains/consult/domain/matchRanking';
 import { listAvailableVets } from '@/domains/consult/infrastructure/mysql/clinicDirectory';
 import {
+  consultPartnerTyping,
   createConsultRoom,
   findConsultRoomById,
   findConsultRoomByRequest,
@@ -303,6 +304,7 @@ export async function readConsultFeed(roomId: string) {
     messages: room?.status === 'cancelled' ? [] : await listRoomMessages(roomId),
     ended: room?.status === 'ended' || room?.status === 'cancelled',
     cancelled: room?.status === 'cancelled',
+    partnerTyping: await consultPartnerTyping(roomId, 'vet'),
   };
 }
 

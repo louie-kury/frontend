@@ -69,6 +69,12 @@ async function messages() {
   return mongo.db().collection('consult_messages');
 }
 
+async function typing() {
+  const mongo = client();
+  await mongo.connect();
+  return mongo.db().collection('consult_typing');
+}
+
 function text(value: unknown) {
   return typeof value === 'string' ? value : null;
 }
@@ -302,4 +308,23 @@ export async function insertConsultMessage(
     createdAt: new Date(),
   });
   return true;
+}
+
+export async function setConsultTyping(roomId: string, role: 'caregiver' | 'vet', active: boolean) {
+  const id = objectId(roomId);
+  if (!id) return;
+  await (
+    await typing()
+  ).updateOne(
+    { roomId: id, role },
+    { $set: { until: new Date(Date.now() + (active ? 2500 : 0)) } },
+    { upsert: true },
+  );
+}
+
+export async function consultPartnerTyping(roomId: string, partner: 'caregiver' | 'vet') {
+  const id = objectId(roomId);
+  if (!id) return false;
+  const doc = await (await typing()).findOne({ roomId: id, role: partner });
+  return doc?.until instanceof Date && doc.until.getTime() > Date.now();
 }

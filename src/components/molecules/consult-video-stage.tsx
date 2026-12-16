@@ -61,12 +61,23 @@ export function ConsultVideoStage({
   const stream = useRef<MediaStream | null>(null);
   const bindLocalVideo = useCallback((element: HTMLVideoElement | null) => {
     localVideo.current = element;
-    if (!element || !stream.current || element.srcObject === stream.current) {
+    const media = call.localStream || stream.current;
+    if (!element || !media || element.srcObject === media) {
       return;
     }
-    element.srcObject = stream.current;
+    element.srcObject = media;
     void element.play().catch(() => undefined);
-  }, []);
+  }, [call.localStream]);
+  const bindRemoteVideo = useCallback((element: HTMLVideoElement | null) => {
+    remoteVideo.current = element;
+    const media = call.remoteStream;
+    if (!element || !media || element.srcObject === media) {
+      return;
+    }
+    element.srcObject = media;
+    element.muted = true;
+    void element.play().catch(() => undefined);
+  }, [call.remoteStream]);
   const cameras = useRef<MediaDeviceInfo[]>([]);
   const drag = useRef<{ dx: number; dy: number; width: number; height: number } | null>(null);
   const [pip, setPip] = useState<{ x: number; y: number } | null>(null);
@@ -88,7 +99,7 @@ export function ConsultVideoStage({
     if (!element || element.srcObject === media) return;
     element.srcObject = media;
     void element.play().catch(() => undefined);
-  }, [call.localStream, micOn, videoOn]);
+  }, [call.localStream, fullscreen, micOn, videoOn]);
 
   useEffect(() => {
     const element = remoteVideo.current;
@@ -97,7 +108,7 @@ export function ConsultVideoStage({
     element.srcObject = media;
     element.muted = true;
     void element.play().catch(() => undefined);
-  }, [call.remoteStream]);
+  }, [call.remoteStream, fullscreen]);
 
   useEffect(() => {
     if (roomId) return;
@@ -269,7 +280,7 @@ export function ConsultVideoStage({
       <Image src={matchedVet.photo} alt="" fill className="object-cover" sizes="412px" />
       <audio ref={remoteAudio} autoPlay />
       <video
-        ref={remoteVideo}
+        ref={bindRemoteVideo}
         autoPlay
         muted
         playsInline

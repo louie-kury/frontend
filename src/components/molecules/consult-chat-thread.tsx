@@ -16,7 +16,7 @@ type LocalPreview = { url: string; kind: 'image' | 'video' };
 export function ConsultChatThread({ live }: { live: ConsultLive }) {
   const scroller = useRef<HTMLDivElement>(null);
   const urls = useRef<string[]>([]);
-  const typingTimer = useRef<number | undefined>(undefined);
+  const typingSent = useRef(0);
   const [draft, setDraft] = useState('');
   const [attachment, setAttachment] = useState<{
     url: string;
@@ -29,7 +29,7 @@ export function ConsultChatThread({ live }: { live: ConsultLive }) {
   const [previews, setPreviews] = useState<Record<string, LocalPreview>>({});
   const [notice, setNotice] = useState(live.error);
   const [sending, setSending] = useState(false);
-  const [selfTyping, setSelfTyping] = useState(false);
+  const [partnerTyping, setPartnerTyping] = useState(false);
   if (live.ended && !closed) {
     setClosed(true);
   }
@@ -39,7 +39,7 @@ export function ConsultChatThread({ live }: { live: ConsultLive }) {
     if (node) {
       node.scrollTop = node.scrollHeight;
     }
-  }, [messages.length, selfTyping, attachment]);
+  }, [messages.length, partnerTyping, attachment]);
 
   useEffect(() => {
     if (!live.roomId) {
@@ -52,11 +52,13 @@ export function ConsultChatThread({ live }: { live: ConsultLive }) {
         return;
       }
       const next = JSON.parse(event.data) as
-        ConsultChatView[] | { messages?: ConsultChatView[]; ended?: boolean };
+        | ConsultChatView[]
+        | { messages?: ConsultChatView[]; ended?: boolean; partnerTyping?: boolean };
       if (Array.isArray(next)) {
         setMessages(next);
         return;
       }
+      setPartnerTyping(next.partnerTyping === true);
       if (Array.isArray(next.messages)) {
         setMessages(next.messages);
       }
@@ -95,15 +97,21 @@ export function ConsultChatThread({ live }: { live: ConsultLive }) {
     };
   }, []);
 
+  function publishTyping(active: boolean) {
+    if (!live.roomId) return;
+    const now = Date.now();
+    if (active && now - typingSent.current < 800) return;
+    typingSent.current = active ? now : 0;
+    void fetch(`/api/consult/rooms/${live.roomId}/typing`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ active }),
+    });
+  }
+
   function updateDraft(value: string) {
     setDraft(value);
-    window.clearTimeout(typingTimer.current);
-    if (!value.trim()) {
-      setSelfTyping(false);
-      return;
-    }
-    setSelfTyping(true);
-    typingTimer.current = window.setTimeout(() => setSelfTyping(false), 1200);
+    publishTyping(Boolean(value.trim()));
   }
 
   function chooseFile(file: File | undefined) {
@@ -184,11 +192,9 @@ export function ConsultChatThread({ live }: { live: ConsultLive }) {
     setNotice('');
     updateDraft('');
     setAttachment(null);
-    setSelfTyping(false);
   }
 
   const vetName = live.vetName || '수의사';
-  const typing = selfTyping && draft.trim() ? 'me' : '';
 
   return (
     <>
@@ -216,7 +222,7 @@ export function ConsultChatThread({ live }: { live: ConsultLive }) {
               vetName={vetName}
             />
           ))}
-          {typing ? <TypingBubble from={typing} vetName={vetName} /> : null}
+          {partnerTyping ? <TypingBubble from="vet" vetName={vetName} /> : null}
         </div>
       </div>
       {closed ? (
