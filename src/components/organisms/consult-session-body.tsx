@@ -405,7 +405,7 @@ function TabbedDesk({ state, live }: { state: ConsultDraft; live: ConsultLive })
       {memoOn ? (
         <MemoField memo={state.memo} seq={state.seq} />
       ) : (
-        <div className="mt-3 flex min-h-0 flex-1 flex-col">
+        <div data-chat-desk className="mt-3 flex min-h-0 flex-1 flex-col">
           <ConsultChatThread live={live} />
         </div>
       )}
@@ -509,7 +509,7 @@ function ChatDesk({
 }) {
   const vet = sessionVet(live);
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-[#faf6f2]">
+    <div data-chat-desk className="flex min-h-0 flex-1 flex-col bg-[#faf6f2]">
       <div className="flex shrink-0 items-start gap-2.5 border-b border-[#e4d8d4] bg-white px-4 py-2.5">
         <Image
           src={vet.photo}

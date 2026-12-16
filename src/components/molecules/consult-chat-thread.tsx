@@ -192,7 +192,7 @@ export function ConsultChatThread({ live }: { live: ConsultLive }) {
 
   return (
     <>
-      <div ref={scroller} className="min-h-0 flex-1 scrollbar-none overflow-y-auto px-4 py-4">
+      <div ref={scroller} data-chat-scroll className="min-h-0 flex-1 scrollbar-none overflow-y-auto px-4 py-4">
         <div className="flex flex-col gap-1.5">
           <p className="mx-auto mb-2 rounded-full bg-white px-3 py-1 text-[11px] leading-4 text-[#796a70]">
             오늘
@@ -224,7 +224,7 @@ export function ConsultChatThread({ live }: { live: ConsultLive }) {
           상담이 종료되어 메시지를 보내거나 상담을 다시 시작할 수 없습니다.
         </p>
       ) : (
-        <div className="shrink-0 border-t border-[#e4d8d4] bg-[#faf6f2] px-3 pt-2 pb-4">
+        <div data-chat-composer className="shrink-0 border-t border-[#e4d8d4] bg-[#faf6f2] px-3 pt-2 pb-4">
           {attachment ? (
             <div className="mb-2 flex items-center gap-2">
               {attachment.kind === 'image' ? (
