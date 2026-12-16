@@ -16,7 +16,7 @@ type LocalPreview = { url: string; kind: 'image' | 'video' };
 export function ConsultChatThread({ live }: { live: ConsultLive }) {
   const scroller = useRef<HTMLDivElement>(null);
   const urls = useRef<string[]>([]);
-  const typingTimer = useRef<number | undefined>(undefined);
+  const typingSent = useRef(0);
   const [draft, setDraft] = useState('');
   const [attachment, setAttachment] = useState<{
     url: string;
@@ -29,7 +29,7 @@ export function ConsultChatThread({ live }: { live: ConsultLive }) {
   const [previews, setPreviews] = useState<Record<string, LocalPreview>>({});
   const [notice, setNotice] = useState(live.error);
   const [sending, setSending] = useState(false);
-  const [selfTyping, setSelfTyping] = useState(false);
+  const [partnerTyping, setPartnerTyping] = useState(false);
   if (live.ended && !closed) {
     setClosed(true);
   }
@@ -39,7 +39,7 @@ export function ConsultChatThread({ live }: { live: ConsultLive }) {
     if (node) {
       node.scrollTop = node.scrollHeight;
     }
-  }, [messages.length, selfTyping, attachment]);
+  }, [messages.length, partnerTyping, attachment]);
 
   useEffect(() => {
     if (!live.roomId) {
@@ -52,11 +52,13 @@ export function ConsultChatThread({ live }: { live: ConsultLive }) {
         return;
       }
       const next = JSON.parse(event.data) as
-        ConsultChatView[] | { messages?: ConsultChatView[]; ended?: boolean };
+        | ConsultChatView[]
+        | { messages?: ConsultChatView[]; ended?: boolean; partnerTyping?: boolean };
       if (Array.isArray(next)) {
         setMessages(next);
         return;
       }
+      setPartnerTyping(next.partnerTyping === true);
       if (Array.isArray(next.messages)) {
         setMessages(next.messages);
       }
@@ -95,15 +97,21 @@ export function ConsultChatThread({ live }: { live: ConsultLive }) {
     };
   }, []);
 
+  function publishTyping(active: boolean) {
+    if (!live.roomId) return;
+    const now = Date.now();
+    if (active && now - typingSent.current < 800) return;
+    typingSent.current = active ? now : 0;
+    void fetch(`/api/consult/rooms/${live.roomId}/typing`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ active }),
+    });
+  }
+
   function updateDraft(value: string) {
     setDraft(value);
-    window.clearTimeout(typingTimer.current);
-    if (!value.trim()) {
-      setSelfTyping(false);
-      return;
-    }
-    setSelfTyping(true);
-    typingTimer.current = window.setTimeout(() => setSelfTyping(false), 1200);
+    publishTyping(Boolean(value.trim()));
   }
 
   function chooseFile(file: File | undefined) {
@@ -184,15 +192,13 @@ export function ConsultChatThread({ live }: { live: ConsultLive }) {
     setNotice('');
     updateDraft('');
     setAttachment(null);
-    setSelfTyping(false);
   }
 
   const vetName = live.vetName || '수의사';
-  const typing = selfTyping && draft.trim() ? 'me' : '';
 
   return (
     <>
-      <div ref={scroller} className="min-h-0 flex-1 scrollbar-none overflow-y-auto px-4 py-4">
+      <div ref={scroller} data-chat-scroll className="min-h-0 flex-1 scrollbar-none overflow-y-auto px-4 py-4">
         <div className="flex flex-col gap-1.5">
           <p className="mx-auto mb-2 rounded-full bg-white px-3 py-1 text-[11px] leading-4 text-[#796a70]">
             오늘
@@ -216,7 +222,7 @@ export function ConsultChatThread({ live }: { live: ConsultLive }) {
               vetName={vetName}
             />
           ))}
-          {typing ? <TypingBubble from={typing} vetName={vetName} /> : null}
+          {partnerTyping ? <TypingBubble from="vet" vetName={vetName} /> : null}
         </div>
       </div>
       {closed ? (
@@ -224,7 +230,7 @@ export function ConsultChatThread({ live }: { live: ConsultLive }) {
           상담이 종료되어 메시지를 보내거나 상담을 다시 시작할 수 없습니다.
         </p>
       ) : (
-        <div className="shrink-0 border-t border-[#e4d8d4] bg-[#faf6f2] px-3 pt-2 pb-4">
+        <div data-chat-composer className="shrink-0 border-t border-[#e4d8d4] bg-[#faf6f2] px-3 pt-2 pb-4">
           {attachment ? (
             <div className="mb-2 flex items-center gap-2">
               {attachment.kind === 'image' ? (

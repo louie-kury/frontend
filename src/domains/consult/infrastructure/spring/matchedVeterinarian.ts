@@ -56,7 +56,10 @@ export async function loadMatchedVeterinarian(
   const body = vet.success ? vet.data : null;
   const vetUuid = text(body?.veterinarianId) || text(status.data?.veterinarianId);
   const hospitalUuid = text(body?.hospital?.hospitalId) || text(status.data?.hospitalId);
-  const clinic = await readAssignedClinic(vetUuid, hospitalUuid).catch(() => null);
+  const clinic = await Promise.race([
+    readAssignedClinic(vetUuid, hospitalUuid).catch(() => null),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), 400)),
+  ]);
   return {
     state: 'matched',
     vetUuid,

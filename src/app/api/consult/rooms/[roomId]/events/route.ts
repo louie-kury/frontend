@@ -1,4 +1,5 @@
 import { readConsultDraft } from '@/domains/consult/application/consultService';
+import { findConsultRoomById } from '@/domains/consult/infrastructure/mongo/consultRooms';
 import {
   ensureConsultRoom,
   readConsultFeed,
@@ -15,7 +16,8 @@ export async function GET(request: Request, context: { params: Promise<{ roomId:
   }
   const session = await readApiSession();
   const room = await ensureConsultRoom(draft, session?.accountId ?? '');
-  if (room.id !== roomId) {
+  const posted = await findConsultRoomById(roomId).catch(() => null);
+  if (room.requestUuid !== draft.requestUuid || (posted && posted.requestUuid !== draft.requestUuid)) {
     return new Response(null, { status: 403 });
   }
 
@@ -31,7 +33,7 @@ export async function GET(request: Request, context: { params: Promise<{ roomId:
         }
       };
       const publish = async () => {
-        write(`data: ${JSON.stringify(await readConsultFeed(roomId))}\n\n`);
+        write(`data: ${JSON.stringify(await readConsultFeed(room.id))}\n\n`);
       };
       void publish().catch(() => {
         write(

@@ -4,6 +4,7 @@ import type { ConsultDraft } from '@/domains/consult/domain/model';
 import { chooseMatchVet } from '@/domains/consult/domain/matchRanking';
 import { listAvailableVets } from '@/domains/consult/infrastructure/mysql/clinicDirectory';
 import {
+  consultPartnerTyping,
   createConsultRoom,
   findConsultRoomById,
   findConsultRoomByRequest,
@@ -124,10 +125,7 @@ async function findRoom(requestUuid: string) {
 
 async function assignedVet(draft: ConsultDraft): Promise<VetAssignment | null> {
   if (draft.requestUuid) {
-    const remote = await Promise.race([
-      loadMatchedVeterinarian(draft.requestUuid).catch(() => null),
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
-    ]);
+    const remote = await loadMatchedVeterinarian(draft.requestUuid).catch(() => null);
     if (remote?.state === 'pending') return null;
     if (remote?.state === 'matched') {
       return {
@@ -306,6 +304,7 @@ export async function readConsultFeed(roomId: string) {
     messages: room?.status === 'cancelled' ? [] : await listRoomMessages(roomId),
     ended: room?.status === 'ended' || room?.status === 'cancelled',
     cancelled: room?.status === 'cancelled',
+    partnerTyping: await consultPartnerTyping(roomId, 'vet'),
   };
 }
 

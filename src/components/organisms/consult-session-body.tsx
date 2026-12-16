@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import { Building2, ChevronDown, MapPin, Phone } from 'lucide-react';
 import type { ConsultLive } from '@/domains/consult/domain/chat';
 import type { ConsultDraft } from '@/domains/consult/domain/model';
@@ -10,6 +11,7 @@ import { ConsultSubmitButton } from '@/components/atoms/consult-submit-button';
 import { ConsultChatThread } from '@/components/molecules/consult-chat-thread';
 import { ConsultElapsed } from '@/components/molecules/consult-elapsed';
 import { ConsultMethodSwitch } from '@/components/molecules/consult-method-switch';
+import { useConsultCall, useConsultMethod, useRemoteAudio } from '@/components/molecules/consult-call';
 import { ConsultVideoStage } from '@/components/molecules/consult-video-stage';
 import { consultPet, matchedVet } from '@/domains/consult/domain/catalog';
 import { secondaryActionClass } from '@/components/ui/action-button';
@@ -60,15 +62,65 @@ function useConsultEnded(roomId: string, initial: boolean) {
   return ended;
 }
 
+function usePartnerEnded(ended: boolean) {
+  const router = useRouter();
+  const selfEnded = useRef(false);
+  const [notice, setNotice] = useState(false);
+
+  useEffect(() => {
+    const form = document.getElementById('consult-session-form');
+    if (!form) return;
+    const mark = (event: Event) => {
+      const submitter = (event as SubmitEvent).submitter;
+      const intent =
+        submitter instanceof HTMLButtonElement || submitter instanceof HTMLInputElement
+          ? submitter.value
+          : '';
+      if (intent === 'confirm-end') selfEnded.current = true;
+    };
+    form.addEventListener('submit', mark);
+    return () => form.removeEventListener('submit', mark);
+  }, []);
+
+  useEffect(() => {
+    if (!ended || selfEnded.current) return;
+    setNotice(true);
+    const timer = window.setTimeout(() => {
+      router.replace('/consult/done');
+    }, 1400);
+    return () => window.clearTimeout(timer);
+  }, [ended, router]);
+
+  return notice;
+}
+
 export function ConsultSessionBody({ state, live }: { state: ConsultDraft; live: ConsultLive }) {
   const elapsed = useSessionClock(live.openedAt);
   const ended = useConsultEnded(live.roomId, live.ended);
+  const partnerEnded = usePartnerEnded(ended);
   const vet = sessionVet(live);
   const [micOn, setMicOn] = useState(true);
   const [videoOn, setVideoOn] = useState(true);
   const [expanded, setExpanded] = useState(false);
   const [expandedMethod, setExpandedMethod] = useState(state.method);
   const pet = consultPet(state.petId, state.petName);
+  const remoteMethod = useConsultMethod(live.roomId);
+  const methodSync = useRef('');
+  useEffect(() => {
+    if (remoteMethod !== 'voice' && remoteMethod !== 'video' && remoteMethod !== 'chat') return;
+    if (remoteMethod === state.method || methodSync.current === remoteMethod) return;
+    const form = document.getElementById('consult-session-form');
+    if (!(form instanceof HTMLFormElement)) return;
+    methodSync.current = remoteMethod;
+    const button = document.createElement('button');
+    button.type = 'submit';
+    button.name = 'intent';
+    button.value = `set-method:${remoteMethod}`;
+    button.hidden = true;
+    form.append(button);
+    button.click();
+    button.remove();
+  }, [remoteMethod, state.method]);
   const tabbed = state.method === 'video' && (state.panel === 'memo' || state.panel === 'chat');
   if (expanded && expandedMethod !== state.method) {
     setExpanded(false);
@@ -77,11 +129,17 @@ export function ConsultSessionBody({ state, live }: { state: ConsultDraft; live:
   const fullscreen = state.method === 'video' && expanded;
 
   if (ended || state.method === 'chat') {
-    return <ChatDesk state={state} elapsed={elapsed} live={live} ended={ended} />;
+    return (
+      <>
+        <ChatDesk state={state} elapsed={elapsed} live={live} ended={ended} />
+        {partnerEnded ? <PartnerEndedNotice /> : null}
+      </>
+    );
   }
 
   return (
     <>
+      {partnerEnded ? <PartnerEndedNotice /> : null}
       <ScreenScroll className="gap-2 px-5 pt-2 pb-3">
         <div className="sticky top-0 z-10 bg-[#faf6f2] pb-1">
           <ConsultMethodSwitch method={state.method} />
@@ -89,6 +147,7 @@ export function ConsultSessionBody({ state, live }: { state: ConsultDraft; live:
         <VetCard ended={false} collapsible={state.method === 'video'} vet={vet} />
         {state.method === 'voice' ? (
           <VoiceStage
+            roomId={live.roomId}
             micOn={micOn}
             onMic={() => setMicOn((value) => !value)}
             name={pet.name}
@@ -96,6 +155,7 @@ export function ConsultSessionBody({ state, live }: { state: ConsultDraft; live:
           />
         ) : (
           <ConsultVideoStage
+            roomId={live.roomId}
             petName={pet.name}
             vetName={vet.name}
             elapsed={elapsed}
@@ -274,22 +334,34 @@ function useSessionClock(openedAt: string) {
 }
 
 function VoiceStage({
+  roomId,
   micOn,
   onMic,
   name,
   elapsed,
 }: {
+  roomId: string;
   micOn: boolean;
   onMic: () => void;
   name: string;
   elapsed: string;
 }) {
+  const call = useConsultCall(roomId, 'caregiver', roomId ? 'voice' : '');
+  const remoteAudio = useRemoteAudio(call.remoteStream);
+  const heard = Boolean(call.remoteStream?.getAudioTracks().length);
+  useEffect(() => {
+    call.localStream?.getAudioTracks().forEach((track) => {
+      track.enabled = micOn;
+    });
+  }, [call.localStream, micOn]);
   return (
     <div className="flex h-[220px] flex-col items-center justify-center gap-3 rounded-[20px] bg-[#352c32] text-white">
+      <audio ref={remoteAudio} autoPlay />
       <span className="flex size-14 items-center justify-center rounded-full bg-white/10">
         <ConsultIcon name="icon-voice.svg" alt="" />
       </span>
       <p className="text-sm leading-[22px] font-medium">음성 상담 · {name}</p>
+      <p className="text-xs text-white/80">{heard ? '수의사 음성이 연결되었습니다' : '수의사 음성을 연결하는 중'}</p>
       <ConsultElapsed elapsed={elapsed} submit />
       <button
         type="button"
@@ -333,7 +405,7 @@ function TabbedDesk({ state, live }: { state: ConsultDraft; live: ConsultLive })
       {memoOn ? (
         <MemoField memo={state.memo} seq={state.seq} />
       ) : (
-        <div className="mt-3 flex min-h-0 flex-1 flex-col">
+        <div data-chat-desk className="mt-3 flex min-h-0 flex-1 flex-col">
           <ConsultChatThread live={live} />
         </div>
       )}
@@ -410,6 +482,20 @@ function VetFacts({
   );
 }
 
+function PartnerEndedNotice() {
+  return (
+    <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#1c1416]/75 px-6">
+      <p
+        role="status"
+        aria-live="assertive"
+        className="w-full max-w-[342px] rounded-[28px] bg-white p-5 text-base leading-6 font-bold text-[#352c32]"
+      >
+        수의사가 상담을 종료했습니다.
+      </p>
+    </div>
+  );
+}
+
 function ChatDesk({
   state,
   elapsed,
@@ -423,7 +509,7 @@ function ChatDesk({
 }) {
   const vet = sessionVet(live);
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-[#faf6f2]">
+    <div data-chat-desk className="flex min-h-0 flex-1 flex-col bg-[#faf6f2]">
       <div className="flex shrink-0 items-start gap-2.5 border-b border-[#e4d8d4] bg-white px-4 py-2.5">
         <Image
           src={vet.photo}

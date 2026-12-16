@@ -22,6 +22,7 @@ import {
   VideoOff,
 } from 'lucide-react';
 import { ConsultElapsed } from '@/components/molecules/consult-elapsed';
+import { useConsultCall, useRemoteAudio } from '@/components/molecules/consult-call';
 import { matchedVet } from '@/domains/consult/domain/catalog';
 
 const PIP_WIDTH = 96;
@@ -30,6 +31,7 @@ const FORM_ID = 'consult-session-form';
 const controlIconClass = 'size-[18px] text-white';
 
 export function ConsultVideoStage({
+  roomId = '',
   petName,
   vetName = matchedVet.name,
   elapsed,
@@ -40,6 +42,7 @@ export function ConsultVideoStage({
   onVideo,
   onFullscreen,
 }: {
+  roomId?: string;
   petName: string;
   vetName?: string;
   elapsed: string;
@@ -52,15 +55,29 @@ export function ConsultVideoStage({
 }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const localVideo = useRef<HTMLVideoElement>(null);
+  const remoteVideo = useRef<HTMLVideoElement>(null);
+  const call = useConsultCall(roomId, 'caregiver', roomId ? 'video' : '');
+  const remoteAudio = useRemoteAudio(call.remoteStream);
   const stream = useRef<MediaStream | null>(null);
   const bindLocalVideo = useCallback((element: HTMLVideoElement | null) => {
     localVideo.current = element;
-    if (!element || !stream.current || element.srcObject === stream.current) {
+    const media = call.localStream || stream.current;
+    if (!element || !media || element.srcObject === media) {
       return;
     }
-    element.srcObject = stream.current;
+    element.srcObject = media;
     void element.play().catch(() => undefined);
-  }, []);
+  }, [call.localStream]);
+  const bindRemoteVideo = useCallback((element: HTMLVideoElement | null) => {
+    remoteVideo.current = element;
+    const media = call.remoteStream;
+    if (!element || !media || element.srcObject === media) {
+      return;
+    }
+    element.srcObject = media;
+    element.muted = true;
+    void element.play().catch(() => undefined);
+  }, [call.remoteStream]);
   const cameras = useRef<MediaDeviceInfo[]>([]);
   const drag = useRef<{ dx: number; dy: number; width: number; height: number } | null>(null);
   const [pip, setPip] = useState<{ x: number; y: number } | null>(null);
@@ -70,6 +87,31 @@ export function ConsultVideoStage({
   const [cameraError, setCameraError] = useState('');
 
   useEffect(() => {
+    const media = call.localStream;
+    if (!media) return;
+    media.getVideoTracks().forEach((track) => {
+      track.enabled = videoOn;
+    });
+    media.getAudioTracks().forEach((track) => {
+      track.enabled = micOn;
+    });
+    const element = localVideo.current;
+    if (!element || element.srcObject === media) return;
+    element.srcObject = media;
+    void element.play().catch(() => undefined);
+  }, [call.localStream, fullscreen, micOn, videoOn]);
+
+  useEffect(() => {
+    const element = remoteVideo.current;
+    const media = call.remoteStream;
+    if (!element || !media || element.srcObject === media) return;
+    element.srcObject = media;
+    element.muted = true;
+    void element.play().catch(() => undefined);
+  }, [call.remoteStream, fullscreen]);
+
+  useEffect(() => {
+    if (roomId) return;
     if (!videoOn) {
       stopLocalCamera(stream, localVideo);
       return;
@@ -94,7 +136,7 @@ export function ConsultVideoStage({
       attempt.abort();
       stopLocalCamera(stream, localVideo);
     };
-  }, [videoOn]);
+  }, [roomId, videoOn]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -222,7 +264,8 @@ export function ConsultVideoStage({
     setPip(clampPip(next, stage.clientWidth, stage.clientHeight));
   }
 
-  const cameraReady = videoOn && ready;
+  const cameraReady = videoOn && (Boolean(roomId && call.localStream) || ready);
+  const remoteReady = Boolean(call.remoteStream?.getVideoTracks().length);
   const host = fullscreen ? document.getElementById('app-screen') : null;
   const selfLabel = showingPet ? petName : '나';
   const stage = (
@@ -235,6 +278,20 @@ export function ConsultVideoStage({
       }
     >
       <Image src={matchedVet.photo} alt="" fill className="object-cover" sizes="412px" />
+      <audio ref={remoteAudio} autoPlay />
+      <video
+        ref={bindRemoteVideo}
+        autoPlay
+        muted
+        playsInline
+        aria-label={`${vetName} 카메라`}
+        className={`absolute inset-0 h-full w-full object-cover ${remoteReady ? '' : 'hidden'}`}
+      />
+      {remoteReady ? null : (
+        <p className="absolute inset-x-8 top-1/2 z-[1] -translate-y-1/2 text-center text-sm font-medium text-white">
+          {roomId ? '수의사 화면을 연결하는 중' : ''}
+        </p>
+      )}
       <div className="absolute top-2.5 left-2.5 z-10 flex flex-col items-start gap-1.5">
         <ConsultElapsed elapsed={elapsed} submit form={FORM_ID} />
         <p className="rounded-full bg-black/45 px-3 py-1 text-[12px] leading-4 font-medium text-white backdrop-blur-sm">
