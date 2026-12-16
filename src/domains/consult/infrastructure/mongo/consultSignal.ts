@@ -25,6 +25,13 @@ function text(value: unknown) {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+function sdpText(value: unknown) {
+  if (typeof value !== 'string') return '';
+  const sdp = value.trim();
+  if (!sdp) return '';
+  return `${sdp}\r\n`;
+}
+
 async function signals() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL');
@@ -44,7 +51,7 @@ function description(value: unknown, expected?: 'offer' | 'answer'): CallDescrip
   if (!value || typeof value !== 'object') return null;
   const record = value as Record<string, unknown>;
   const type = text(record.type);
-  const sdp = text(record.sdp);
+  const sdp = sdpText(record.sdp);
   if ((type !== 'offer' && type !== 'answer') || !sdp || sdp.length > 20000) return null;
   if (expected && type !== expected) return null;
   return { type, sdp };
